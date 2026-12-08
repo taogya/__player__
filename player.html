@@ -553,10 +553,18 @@ $('nowFav').addEventListener('click', () => { if (cur >= 0) toggleFav(cur); });
 $('nowTitle').addEventListener('click', jumpToCurrent);
 
 function scrollToTrack(i) {
+  // 次の曲・前の曲などで再生中の行が画面の外（または端）にあるとき、なめらかに移動して光らせる
   const k = items.findIndex(it => it.i === i);
   if (k < 0) return;
-  const y = offsets[k], h = list.clientHeight;
-  if (y < list.scrollTop + HH || y + RH > list.scrollTop + h) list.scrollTop = Math.max(0, y - h / 3);
+  const y = offsets[k], h = list.clientHeight, top = list.scrollTop;
+  const flash = () => {
+    const row = win.querySelector(`.tr[data-i="${i}"]`);
+    if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
+  };
+  if (y < top + HH || y + RH > top + h - RH) {
+    const target = Math.max(0, Math.min(y - h / 3, list.scrollHeight - h));
+    smoothScroll(target, flash);
+  }
 }
 
 list.addEventListener('click', e => {
