@@ -297,7 +297,7 @@ let activeTab = 'lib';
 let errStreak = 0;
 let seq = 0;
 let medianLufs = null;
-let user = {fav:{}, plays:{}, history:[], daily:{}, queue:[], playlists:[], hidden:{}};
+let user = {fav:{}, plays:{}, history:[], daily:{}, dailySince:'', dailySeeded:0, queue:[], playlists:[], hidden:{}};
 const HISTORY_MAX = 50, DAILY_DAYS = 35;
 const isHidden = t => !!(user.hidden[t.artist] || user.hidden[t.group]);
 let counted = false;
@@ -746,9 +746,12 @@ async function loadUser() {
     user.plays = obj(u.plays);
     user.history = arr(u.history).slice(0, HISTORY_MAX);
     user.daily = obj(u.daily);
+    user.dailySeeded = u.dailySeeded ? 1 : 0;
     user.queue = arr(u.queue).filter(x => typeof x === 'string');
     user.playlists = arr(u.playlists).filter(x => x && typeof x.name === 'string' && Array.isArray(x.items));
     user.hidden = obj(u.hidden);
+    user.dailySince = typeof u.dailySince === 'string' ? u.dailySince : '';
+    if (!u.dailySeeded) seedDaily();
   } catch {}
 }
 let saveTimer = null;
@@ -1068,6 +1071,24 @@ function totalDur(idxs) {
   return (miss ? '≈' : '') + fmtLong(s);
 }
 
+// 日別集計を始める前の再生を、各曲の「最後に聴いた日」にまとめて補完する（一度だけ）
+function seedDaily() {
+  const now = Date.now(), cutoff = now - DAILY_DAYS * 86400000;
+  const counted = new Map();
+  for (const o of Object.values(user.daily)) for (const [p, n] of Object.entries(o)) counted.set(p, (counted.get(p) || 0) + n);
+  for (const [p, v] of Object.entries(user.plays)) {
+    if (!v || !v[0] || !v[1] || v[1] < cutoff) continue;
+    const extra = v[0] - (counted.get(p) || 0);
+    if (extra <= 0) continue;
+    const d = dayKey(v[1]);
+    (user.daily[d] = user.daily[d] || {})[p] = (user.daily[d][p] || 0) + extra;
+  }
+  const days = Object.keys(user.daily).sort();
+  user.dailySince = days.length ? days[0] : dayKey(now);
+  user.dailySeeded = 1;
+  saveUser();
+}
+
 // ---------------------------------------------------------------- タブ
 function showTab(name) {
   if (activeTab === name) return;
@@ -1362,6 +1383,14 @@ function playCounts(period) {
   }
   return m;
 }
+// 期間集計がいつからのデータか（集計開始が期間の途中なら注記）
+function periodNote() {
+  if (dashPeriod === 'all' || !user.dailySince) return '';
+  const days = dashPeriod === '7' ? 7 : 30;
+  if (user.dailySince <= dayKey(Date.now() - (days - 1) * 86400000)) return '';
+  const [, m, d] = user.dailySince.split('-');
+  return `<div style="padding:8px 14px 0;color:var(--dim);font-size:11px">${+m}/${+d} 以降の集計です（それより前は日ごとの記録がありません）</div>`;
+}
 function renderDash() {
   const el = $('dashPane');
   const vis = tracks.map((t, i) => isHidden(t) ? -1 : i).filter(i => i >= 0);
@@ -1402,7 +1431,7 @@ function renderDash() {
   const seg = (id, opts, cur) => `<div class="seg" id="${id}">` + opts.map(([v, l]) => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('') + '</div>';
   h += '<div class="cards"><div class="card"><div class="ch"><h3>再生回数ランキング</h3>' +
     seg('dkKind', [['track', '曲'], ['artist', 'アーティスト'], ['album', 'アルバム']], dashKind) +
-    seg('dkPer', [['all', '全期間'], ['30', '30日'], ['7', '7日']], dashPeriod) + '</div><div id="rkRows">';
+    seg('dkPer', [['all', '全期間'], ['30', '30日'], ['7', '7日']], dashPeriod) + '</div>' + periodNote() + '<div id="rkRows">';
   if (!rows.length) h += '<div class="empty">この期間の再生記録はまだありません。</div>';
   rows.forEach((r, k) => {
     h += `<div class="rk" data-k="${k}"><span class="bg" style="width:${(r.n / max * 100).toFixed(1)}%"></span>` +
@@ -1495,7 +1524,9 @@ function renderSet() {
     }
   }
   h += '</div></div>';
+  const keepList = $('exl') ? $('exl').scrollTop : 0, keepPane = el.scrollTop;
   el.innerHTML = h;
+  $('exl').scrollTop = keepList; el.scrollTop = keepPane;
   const sq = $('setQ');
   sq.oninput = () => { setQuery = sq.value; const pos = sq.selectionStart; renderSet(); const n = $('setQ'); n.focus(); n.setSelectionRange(pos, pos); };
   if ($('setReset')) $('setReset').onclick = () => { if (confirm('除外をすべて解除しますか？')) { user.hidden = {}; afterHiddenChange(); } };
