@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>USB Music Player</title>
+<style>
+:root{--bg:#121417;--panel:#1a1d22;--line:#2a2e35;--text:#e8eaed;--sub:#9aa0a6;--dim:#5f6368;--acc:#4fd1a5;--fav:#f2c14e;--hh:46px;--rh:40px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:15px;margin:0 8px 0 0;font-weight:600;white-space:nowrap}
+input[type=search],select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit;outline:none;min-width:0}
+input[type=search]:focus,select:focus{border-color:var(--acc)}
+select:disabled{color:var(--dim)}
+#q{flex:1 1 180px}
+#artistSel,#albumSel{flex:0 1 220px}
+.tbtn{background:var(--panel);border:1px solid var(--line);color:var(--sub);border-radius:6px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;width:auto;height:auto}
+.tbtn:hover{border-color:var(--sub);background:var(--panel)}
+.tbtn.on{color:var(--fav);border-color:var(--fav)}
+#info{color:var(--sub);font-size:12px;white-space:nowrap;margin-left:auto}
+#info .an{color:var(--acc)}
+main{flex:1;overflow:auto;position:relative;outline:none}
+#stick{position:sticky;top:0;z-index:3;height:var(--hh);margin-bottom:calc(-1 * var(--hh));pointer-events:none}
+#stick:empty{display:none}
+#stick .hd{pointer-events:auto}
+#spacer{position:relative}
+#win{position:absolute;left:0;right:0;top:0}
+.hd{height:var(--hh);background:var(--bg);padding:14px 16px 0;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:10px;align-items:baseline;white-space:nowrap;overflow:hidden}
+.hd .ar{font-weight:600;font-size:13px}
+.hd .al{color:var(--sub);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.hd .st{color:var(--dim);font-size:11px;margin-left:auto;font-variant-numeric:tabular-nums}
+.hd:hover .al{color:var(--acc)}
+.tr{position:relative;height:var(--rh);display:flex;gap:10px;padding:0 16px;cursor:pointer;align-items:center;overflow:hidden}
+.tr:hover{background:var(--panel)}
+.tr svg.wv{position:absolute;left:86px;top:0;height:100%;pointer-events:none}
+.tr>span{position:relative}
+.tr .n{width:2.2em;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums;flex:none}
+.tr .fv{flex:none;width:1.3em;text-align:center;color:var(--sub);font-size:15px;line-height:1}
+.tr .fv.on{color:var(--fav)}
+.tr .fv:hover{color:var(--fav)}
+.tr .fv.pop{animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.7)}100%{transform:scale(1)}}
+.tr .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:6em}
+.tr .c{flex:none;white-space:nowrap;font-size:11px;color:var(--sub);font-family:ui-monospace,Menlo,monospace;text-align:right;overflow:hidden}
+.tr .c b{font-weight:400;color:var(--text)}
+.tr .pl{width:13ch;color:var(--dim);font-family:inherit}
+.tr .lb{width:136px;height:16px;display:flex;justify-content:flex-end;align-items:center}
+.tr .fm{width:11ch;text-align:left;padding-left:1ch}
+.tr .wait{width:calc(136px + 12ch);text-align:left;padding-left:1ch;color:var(--dim)}
+.tr .d{width:6ch;font-size:12px;font-family:inherit;font-variant-numeric:tabular-nums}
+.tr.cur .t,.tr.cur .n{color:var(--acc)}
+.tr.ng{opacity:.35;cursor:not-allowed}
+.tr.flash{animation:flash 1.2s ease-out}
+@keyframes flash{0%{background:rgba(79,209,165,.28)}100%{background:transparent}}
+.msg{padding:40px 24px;color:var(--sub);text-align:center;line-height:1.9}
+.msg code{background:var(--panel);padding:2px 6px;border-radius:4px;color:var(--text)}
+footer{border-top:1px solid var(--line);background:var(--panel);padding:10px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,2fr) minmax(0,1fr);gap:20px;align-items:center}
+#now{min-width:0}
+#now.swap{animation:swap .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes swap{0%{opacity:0;transform:translateX(24px)}100%{opacity:1;transform:none}}
+#nowTop{display:flex;align-items:center;gap:6px;min-width:0}
+.ib{flex:none;background:none;border:none;padding:0;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;cursor:pointer;color:var(--sub);font-size:16px;line-height:1}
+.ib:hover{background:var(--line);color:var(--text)}
+.ib svg{width:16px;height:16px}
+#nowFav.on{color:var(--fav)}
+#nowFav.pop{animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+#nowAlbum,#nowArtist{padding-left:30px}
+#nowTitle{min-width:0;cursor:pointer;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nowAlbum,#nowArtist{color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nowArtist{color:var(--dim)}
+#center{display:flex;flex-direction:column;gap:4px;align-items:center}
+#btns{display:flex;gap:6px;align-items:center}
+#btns{gap:10px}
+#btns button{background:none;border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;display:grid;place-items:center;position:relative;padding:0}
+#btns button svg{width:20px;height:20px}
+#btns button:hover{background:var(--line)}
+#btns button.mode{color:var(--dim)}
+#btns button.mode svg{width:18px;height:18px}
+#btns button.mode:hover{color:var(--sub)}
+#btns button.mode.on{color:var(--acc)}
+#btns button.mode.on::after{content:"";position:absolute;bottom:1px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--acc)}
+#repBtn .one{display:none;position:absolute;top:3px;right:2px;min-width:13px;height:13px;border-radius:7px;background:var(--acc);color:var(--bg);font-size:9px;font-weight:700;line-height:13px;text-align:center}
+#repBtn.one .one{display:block}
+#playBtn{background:var(--text)!important;color:var(--bg)!important;width:42px!important;height:42px!important}
+#playBtn svg{width:22px!important;height:22px!important}
+.volic{color:var(--sub);display:grid}.volic svg{width:18px;height:18px}
+#seekRow{display:flex;gap:8px;align-items:center;width:100%;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+input[type=range]{flex:1;accent-color:var(--acc);cursor:pointer}
+#right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:0}
+.row{display:flex;align-items:center;gap:6px;width:100%;justify-content:flex-end;min-width:0}
+.row label{color:var(--sub);font-size:12px;white-space:nowrap}
+.row select{font-size:12px;padding:3px 6px;max-width:200px}
+#vol{max-width:140px}
+#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#333;color:#fff;padding:8px 14px;border-radius:6px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:9}
+#toast.show{opacity:.95}
+@media (max-width:980px){.tr .lb,.tr .fm,.tr .wait{display:none}}
+@media (max-width:820px){footer{grid-template-columns:1fr;gap:8px}#right{align-items:center}.row{justify-content:center}}
+</style>
+</head>
+<body>
+<header>
+  <h1>♪ Music</h1>
+  <input id="q" type="search" placeholder="曲名・アーティスト・アルバムで検索">
+  <select id="artistSel"><option value="">すべてのアーティスト</option></select>
+  <select id="albumSel" disabled><option value="">すべてのアルバム</option></select>
+  <button id="favOnly" class="tbtn" title="お気に入りだけ表示">☆ お気に入り</button>
+  <button id="rescan" class="tbtn" title="フォルダを読み直す（曲を追加・削除したとき）">↻</button>
+  <span id="info"></span>
+</header>
+<main id="list" tabindex="-1">
+  <div id="stick"></div>
+  <div id="spacer"><div id="win"></div></div>
+</main>
+<footer>
+  <div id="now"><div id="nowTop"><button id="nowFav" class="ib" title="お気に入り（L）">☆</button><span id="nowTitle" title="クリックで再生中の曲の場所へ（C）">—</span><button id="nowLoc" class="ib" title="再生中の曲の場所へ（C）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div><div id="nowAlbum"></div><div id="nowArtist"></div></div>
+  <div id="center">
+    <div id="btns">
+      <button id="shufBtn" class="mode" title="シャッフル"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
+      <button id="prevBtn" title="前の曲（Shift+←）"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM19 5.5v13a.5.5 0 0 1-.78.42L9 12.4a.5.5 0 0 1 0-.8l9.22-6.52a.5.5 0 0 1 .78.42z"/></svg></button>
+      <button id="playBtn" title="再生 / 一時停止（Space）"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a.5.5 0 0 0 .77.42l10.2-6.5a.5.5 0 0 0 0-.84L8.77 5.08A.5.5 0 0 0 8 5.5z"/></svg></button>
+      <button id="nextBtn" title="次の曲（Shift+→）"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM5 5.5v13a.5.5 0 0 0 .78.42L15 12.4a.5.5 0 0 0 0-.8L5.78 5.08A.5.5 0 0 0 5 5.5z"/></svg></button>
+      <button id="repBtn" class="mode" title="リピート"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span class="one">1</span></button>
+    </div>
+    <div id="seekRow"><span id="tCur">0:00</span><input id="seek" type="range" min="0" max="1000" value="0"><span id="tDur">0:00</span></div>
+  </div>
+  <div id="right">
+    <div class="row"><span class="volic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></span><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"></div>
+    <div class="row">
+      <label for="normSel">音量そろえ</label>
+      <select id="normSel">
+        <option value="off">オフ</option>
+        <option value="-12">-12 LUFS（大きめ）</option>
+        <option value="-14">-14 LUFS</option>
+        <option value="-16">-16 LUFS（標準）</option>
+        <option value="-18">-18 LUFS</option>
+        <option value="-20">-20 LUFS（小さめ）</option>
+      </select>
+    </div>
+  </div>
+</footer>
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const audio = new Audio();
+audio.preload = 'auto';
+
+const MIME = {
+  mp3:'audio/mpeg', m4a:'audio/mp4', mp4:'audio/mp4', alac:'audio/mp4', aac:'audio/aac',
+  wav:'audio/wav', ogg:'audio/ogg', oga:'audio/ogg', opus:'audio/ogg; codecs="opus"',
+  flac:'audio/flac', webm:'audio/webm', aif:'audio/aiff', aiff:'audio/aiff',
+  wma:'audio/x-ms-wma', ape:'audio/ape'
+};
+const CODEC = {mp3:'MP3', aac:'AAC', alac:'ALAC', flac:'FLAC', vorbis:'OGG', opus:'OPUS',
+  wmav2:'WMA', wmav1:'WMA', ape:'APE'};
+const collator = new Intl.Collator('ja', {numeric:true, sensitivity:'base'});
+const ROOT = '（ルート）', NOALBUM = '（アルバムなし）';
+const HH = 46, RH = 40;
+
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('usbplayer.'+k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v){ try { localStorage.setItem('usbplayer.'+k, JSON.stringify(v)); } catch {} }
+};
+
+// ---------------------------------------------------------------- 状態
+let tracks = [];            // 曲
+let byPath = new Map();
+let items = [];             // 表示用：{h:groupInfo} | {i:trackIndex, n}
+let offsets = [];           // items の上端位置
+let view = [];              // 表示中の曲インデックス
+let cur = -1;
+let shuffle = store.get('shuffle', false);
+let repeat = store.get('repeat', 'off');
+let userVol = store.get('volume', 0.8);
+let norm = store.get('norm2', '-16');
+let favOnly = false;
+let history = [];
+let errStreak = 0;
+let seq = 0;
+let medianLufs = null;
+let user = {fav:{}, plays:{}};
+let counted = false;
+
+const list = $('list'), win = $('win'), spacer = $('spacer'), stick = $('stick');
+
+// ---------------------------------------------------------------- 表示用の整形
+const fmtTime = s => !isFinite(s) || s == null ? '' : Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const fmtLong = s => { s = Math.round(s); const h = Math.floor(s / 3600); return h ? `${h}:${String(Math.floor(s % 3600 / 60)).padStart(2,'0')}:${String(s % 60).padStart(2,'0')}` : fmtTime(s); };
+function fmtAgo(ts) {
+  if (!ts) return '';
+  const d = Math.floor((Date.now() - ts) / 86400000);
+  if (d <= 0) return '今日'; if (d === 1) return '昨日';
+  if (d < 31) return d + '日前'; if (d < 365) return Math.floor(d / 30) + 'か月前';
+  return Math.floor(d / 365) + '年前';
+}
+function fmtFormat(a, ext) {
+  if (!a) return ext.toUpperCase();
+  let c = CODEC[a.codec] || (a.codec && a.codec.startsWith('pcm_') ? 'WAV' : (a.codec || ext).toUpperCase());
+  if (c === 'AAC' && ext === 'm4a') c = 'M4A';
+  const lossless = ['FLAC','ALAC','WAV','APE'].includes(c);
+  if (lossless && a.sr) return `${c} ${a.sr % 1000 ? (a.sr / 1000).toFixed(1) : a.sr / 1000}k`;
+  return a.br ? `${c} ${a.br}k` : c;
+}
+// ラウドネス・レンジ帯：-30〜-3 LUFS の目盛り上に、帯＝LRA（曲の静かな所〜大きな所）、白線＝曲全体の音圧
+const LB_MIN = -30, LB_MAX = -3, LB_W = 120;
+const lbX = v => Math.max(0, Math.min(LB_W, (v - LB_MIN) / (LB_MAX - LB_MIN) * LB_W));
+function loudBand(a) {
+  // 帯の上端：区間ごとの音量（相対ゲート -20 LU）の上位5%。下端：上端 − LRA
+  const g = a.wave.filter(v => v > -70 && v >= a.lufs - 20).sort((x, y) => x - y);
+  const hi = g.length ? g[Math.min(g.length - 1, Math.floor(g.length * 0.95))] : a.lufs;
+  const lra = a.lra != null ? a.lra : 0;
+  return {lo: Math.min(a.lufs, hi - lra), hi: Math.max(a.lufs, hi)};
+}
+function loudSvg(a) {
+  const {lo, hi} = loudBand(a);
+  let r = '';
+  for (const v of [-24, -18, -12, -6]) r += `<rect x="${lbX(v) - 0.5}" y="5" width="1" height="6" fill="#2a2e35"/>`;
+  r += `<rect x="0" y="7.5" width="${LB_W}" height="1" fill="#2a2e35"/>`;
+  if (norm !== 'off') r += `<rect x="${lbX(+norm) - 0.5}" y="1" width="1" height="14" fill="#f2c14e" fill-opacity=".45"/>`;
+  const x0 = lbX(lo), x1 = lbX(hi);
+  r += `<rect x="${x0.toFixed(1)}" y="4" width="${Math.max(2, x1 - x0).toFixed(1)}" height="8" rx="2" fill="#4fd1a5" fill-opacity=".45"/>`;
+  r += `<rect x="${(lbX(a.lufs) - 1).toFixed(1)}" y="2" width="2" height="12" rx="1" fill="#e8eaed"/>`;
+  return `<svg width="${LB_W}" height="16" viewBox="0 0 ${LB_W} 16">${r}</svg>`;
+}
+function metaHtml(t) {
+  const a = t.a;
+  if (!a) return '<span class="c wait">解析待ち</span>';
+  const fm = `<span class="c fm" title="形式">${esc(fmtFormat(a, t.ext))}</span>`;
+  if (a.lufs == null || !a.wave) return '<span class="c lb"></span>' + fm;
+  const tip = `音圧 ${a.lufs.toFixed(1)} LUFS ／ ダイナミックレンジ LRA ${a.lra != null ? a.lra.toFixed(1) : '–'} LU\n目盛り：-30〜-3 LUFS（縦線は -24 / -18 / -12 / -6）` +
+    (norm !== 'off' ? `\n黄色の線：音量そろえの目標 ${norm} LUFS` : '');
+  return `<span class="c lb" title="${esc(tip)}">${loudSvg(a)}</span>` + fm;
+}
+
+// 背景のブロック波形
+//  横：1ブロック＝10秒（固定幅）。行の長さがそのまま曲の長さになる。最後の半端な区間は幅を縮める
+//  縦：曲の中で一番大きい区間を5段とし、3 dB 下がるごとに1段減らす（曲内の起伏を見せる）
+const BLOCK_SEC = 10, BLOCK_PX = 10;
+const MIN_STEP_DB = 1;      // 1段あたり最低 1 dB（平坦な曲を誇張しすぎない）
+function calcBlocks(t) {
+  if (t._blocks !== undefined) return t._blocks;
+  const a = t.a;
+  if (!a || !a.wave || !a.dur) return (t._blocks = null);
+  const wv = a.wave, nb = wv.length, dur = a.dur, binSec = dur / nb;
+  const max = Math.max(...wv);
+  if (max <= -70) return (t._blocks = null);
+  const n = Math.max(1, Math.ceil(dur / BLOCK_SEC - 1e-6));
+  const Ls = [], out = [];
+  for (let b = 0; b < n; b++) {
+    const t0 = b * BLOCK_SEC, t1 = Math.min(dur, t0 + BLOCK_SEC);
+    // この10秒に重なる解析区間のエネルギーを、重なりの長さで重み付け平均
+    let e = 0, wsum = 0;
+    const k0 = Math.max(0, Math.floor(t0 / binSec)), k1 = Math.min(nb - 1, Math.floor((t1 - 1e-9) / binSec));
+    for (let k = k0; k <= k1; k++) {
+      const ov = Math.min(t1, (k + 1) * binSec) - Math.max(t0, k * binSec);
+      if (ov <= 0) continue;
+      e += ov * (wv[k] > -70 ? Math.pow(10, wv[k] / 10) : 0); wsum += ov;
+    }
+    Ls.push(e > 0 && wsum > 0 ? 10 * Math.log10(e / wsum) : -70);
+    out.push({x: b * BLOCK_PX + 1, w: Math.max(2, (BLOCK_PX - 2) * (t1 - t0) / BLOCK_SEC), lv: 0});
+  }
+  // コントラストの引き伸ばし：曲内の下位10%の区間を1段、最大の区間を5段にして間を均等に割る
+  const audible = Ls.filter(v => v > -70).sort((x, y) => x - y);
+  if (audible.length) {
+    const hi = audible[audible.length - 1];
+    const lo = audible[Math.floor((audible.length - 1) * 0.1)];
+    const span = Math.max(hi - lo, MIN_STEP_DB * 4);
+    const base = hi - span;
+    Ls.forEach((L, b) => {
+      out[b].lv = L <= -70 ? 0 : Math.max(0, Math.min(5, 1 + Math.round((L - base) / span * 4)));
+    });
+  }
+  return (t._blocks = out);
+}
+function blockRects(B, op0, opStep) {
+  let r = '';
+  for (const b of B) for (let k = 0; k < b.lv; k++)
+    r += `<rect x="${b.x}" y="${33 - k * 7}" width="${b.w.toFixed(1)}" height="5" rx="1" fill-opacity="${(op0 + k * opStep).toFixed(3)}"/>`;
+  return r;
+}
+function svgWidth(B) { const l = B[B.length - 1]; return Math.ceil(l.x + l.w + 1); }
+function waveSvg(t) {
+  if (t._svg !== undefined) return t._svg;
+  const B = calcBlocks(t);
+  if (!B) return (t._svg = '');
+  const W = svgWidth(B);
+  return (t._svg = `<svg class="wv" width="${W}" height="40" viewBox="0 0 ${W} 40" fill="#4fd1a5">${blockRects(B, 0.08, 0.04)}</svg>`);
+}
+// 再生中の行：ブロック全体が音量に合わせて明滅し、再生済みの部分はさらに明るく（clipの幅で進む）
+function waveSvgCur(t) {
+  const B = calcBlocks(t);
+  if (!B) return '';
+  const W = svgWidth(B);
+  return `<svg class="wv cur" width="${W}" height="40" viewBox="0 0 ${W} 40" fill="#4fd1a5">` +
+    `<defs><clipPath id="pclip"><rect class="pc" x="0" y="0" width="0" height="40"/></clipPath></defs>` +
+    `<g>${blockRects(B, 0.10, 0.05)}</g>` +
+    `<g class="glow" fill="#8ff7d2" opacity="0">${blockRects(B, 0.30, 0.12)}</g>` +
+    `<g clip-path="url(#pclip)" fill="#6ff2c4">${blockRects(B, 0.26, 0.08)}</g>` +
+    `<g clip-path="url(#pclip)" class="glow2" fill="#d6fff0" opacity="0">${blockRects(B, 0.30, 0.12)}</g></svg>`;
+}
+
+// ---------------------------------------------------------------- 読み込み
+async function api(path, opt) {
+  const r = await fetch(path, opt);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+
+async function loadLibrary(keepScroll) {
+  let lib;
+  try {
+    lib = await api('/api/library');
+  } catch {
+    win.innerHTML = '<div class="msg">プレイヤーのサーバーに接続できません。<br><code>__player__/プレイヤーを開く.command</code> をダブルクリックして起動してください。</div>';
+    spacer.style.height = '';
+    return;
+  }
+  const curPath = cur >= 0 ? tracks[cur].path : store.get('last', null);
+  seq = lib.seq;
+  tracks = lib.tracks.map(p => {
+    const segs = p.split('/');
+    const file = segs.pop();
+    const artist = segs.length ? segs[0].normalize('NFC') : ROOT;
+    const album = segs.length > 1 ? segs.slice(1).join('/').normalize('NFC') : (segs.length ? NOALBUM : '');
+    const dot = file.lastIndexOf('.');
+    const ext = dot > 0 ? file.slice(dot + 1).toLowerCase() : '';
+    const title = (dot > 0 ? file.slice(0, dot) : file).normalize('NFC');
+    const mime = MIME[ext];
+    return {
+      path: p, url: '/m/' + p.split('/').map(encodeURIComponent).join('/'),
+      artist, album, title, ext, a: lib.analysis[p] || null,
+      group: artist + '\u0000' + album,
+      ok: !!(mime && audio.canPlayType(mime)),
+      key: (title + ' ' + artist + ' ' + album).toLowerCase()
+    };
+  }).sort((a, b) =>
+    (a.artist === ROOT) - (b.artist === ROOT) ||
+    collator.compare(a.artist, b.artist) || collator.compare(a.album, b.album) || collator.compare(a.title, b.title));
+  byPath = new Map(tracks.map((t, i) => [t.path, i]));
+  calcMedian();
+  fillArtists();
+  cur = curPath && byPath.has(curPath) ? byPath.get(curPath) : -1;
+  rebuild(!keepScroll);
+  updateInfo(lib.status);
+  if (lib.status.pending) startPolling();
+  return true;
+}
+
+function calcMedian() {
+  const v = tracks.map(t => t.a && t.a.lufs).filter(x => typeof x === 'number').sort((a, b) => a - b);
+  medianLufs = v.length ? v[Math.floor(v.length / 2)] : null;
+}
+
+let pollTimer = null;
+function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(async () => {
+    let r;
+    try { r = await api('/api/analysis?since=' + seq); } catch { return; }
+    seq = r.seq;
+    let n = 0;
+    for (const [p, a] of Object.entries(r.items)) {
+      const i = byPath.get(p);
+      if (i === undefined) continue;
+      tracks[i].a = a; tracks[i]._svg = undefined; tracks[i]._blocks = undefined; n++;
+    }
+    if (n) { calcMedian(); rebuild(false); if (cur >= 0) applyGain(); }
+    updateInfo(r.status);
+    if (!r.status.pending) { clearInterval(pollTimer); pollTimer = null; }
+  }, 3000);
+}
+
+let lastStatus = null;
+function updateInfo(st) {
+  st = st || lastStatus; lastStatus = st;
+  const ng = tracks.filter(t => !t.ok).length;
+  const done = tracks.filter(t => t.a).length;
+  let s = `${view.length.toLocaleString()} / ${tracks.length.toLocaleString()} 曲` + (ng ? `（再生不可 ${ng}）` : '');
+  if (st && st.pending) s += ` ・ <span class="an">解析中 ${done.toLocaleString()} / ${tracks.length.toLocaleString()}</span>`;
+  else if (st && !st.ffmpeg) s += ' ・ ffmpegなし';
+  $('info').innerHTML = s;
+}
+
+// ---------------------------------------------------------------- アーティスト / アルバム
+let albumsOf = new Map();
+function fillArtists() {
+  albumsOf = new Map();
+  for (const t of tracks) {
+    if (!albumsOf.has(t.artist)) albumsOf.set(t.artist, []);
+    const a = albumsOf.get(t.artist);
+    if (a[a.length - 1] !== t.album) a.push(t.album);
+  }
+  const sel = $('artistSel'), keep = sel.value;
+  sel.length = 1;
+  for (const ar of albumsOf.keys()) {
+    const o = document.createElement('option');
+    o.value = ar; o.textContent = `${ar}（${albumsOf.get(ar).length}枚）`;
+    sel.appendChild(o);
+  }
+  sel.value = albumsOf.has(keep) ? keep : '';
+  const albKeep = $('albumSel').value;
+  fillAlbums();
+  if ([...$('albumSel').options].some(o => o.value === albKeep)) $('albumSel').value = albKeep;
+}
+function fillAlbums() {
+  const ar = $('artistSel').value, sel = $('albumSel');
+  sel.length = 1; sel.disabled = !ar;
+  if (!ar) return;
+  for (const al of albumsOf.get(ar)) {
+    const o = document.createElement('option');
+    const n = tracks.filter(t => t.artist === ar && t.album === al).length;
+    o.value = al; o.textContent = `${al || ROOT}（${n}曲）`;
+    sel.appendChild(o);
+  }
+  if (albumsOf.get(ar).length === 1) sel.selectedIndex = 1;
+}
+$('artistSel').addEventListener('change', () => { fillAlbums(); rebuild(true); });
+$('albumSel').addEventListener('change', () => rebuild(true));
+$('favOnly').addEventListener('click', () => { favOnly = !favOnly; $('favOnly').classList.toggle('on', favOnly); $('favOnly').textContent = (favOnly ? '★' : '☆') + ' お気に入り'; rebuild(true); });
+$('rescan').addEventListener('click', async () => { toast('フォルダを読み直しています…'); await loadLibrary(true); toast('読み直しました'); });
+let qTimer;
+$('q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => rebuild(true), 150); });
+
+// ---------------------------------------------------------------- 一覧（仮想スクロール）
+function rebuild(toTop) {
+  const words = $('q').value.trim().normalize('NFC').toLowerCase().split(/\s+/).filter(Boolean);
+  const ar = $('artistSel').value, al = $('albumSel').value;
+  view = [];
+  tracks.forEach((t, i) => {
+    if (ar && t.artist !== ar) return;
+    if (ar && al && t.album !== al) return;
+    if (favOnly && !user.fav[t.path]) return;
+    if (words.length && !words.every(w => t.key.includes(w))) return;
+    view.push(i);
+  });
+  items = []; offsets = [];
+  let y = 0, g = null, n = 0;
+  for (const i of view) {
+    const t = tracks[i];
+    if (!g || t.group !== g.group) {
+      g = {group: t.group, artist: t.artist, album: t.album, count: 0, dur: 0, miss: 0, first: items.length};
+      items.push({h: g}); offsets.push(y); y += HH; n = 0;
+    }
+    g.count++;
+    if (t.a && t.a.dur) g.dur += t.a.dur; else g.miss++;
+    items.push({i, n: ++n, g}); offsets.push(y); y += RH;
+  }
+  offsets.push(y);
+  spacer.style.height = y + 'px';
+  if (toTop) list.scrollTop = 0;
+  lastRange = '';
+  render();
+  updateInfo();
+  if (!tracks.length) win.innerHTML = '<div class="msg">曲が見つかりませんでした。</div>';
+  else if (!view.length) win.innerHTML = '<div class="msg">該当する曲がありません。</div>';
+}
+
+function headerHtml(g) {
+  const st = `${g.count}曲` + (g.dur ? ` · ${g.miss ? '≈' : ''}${fmtLong(g.dur)}` : '');
+  return `<div class="hd" data-g="${esc(g.group)}" title="クリックでこのアルバムを最初から再生"><span class="ar">${esc(g.artist)}</span><span class="al">${esc(g.album)}</span><span class="st">${st}</span></div>`;
+}
+function rowHtml(it) {
+  const t = tracks[it.i];
+  const fav = !!user.fav[t.path];
+  const pl = user.plays[t.path];
+  const plTxt = pl && pl[0] ? `${pl[0]}回 · ${fmtAgo(pl[1])}` : '0回';
+  return `<div class="tr${t.ok ? '' : ' ng'}${it.i === cur ? ' cur' : ''}" data-i="${it.i}" title="${esc(t.path)}${t.ok ? '' : '（Chromeで再生できない形式）'}">` +
+    (it.i === cur ? waveSvgCur(t) : waveSvg(t)) +
+    `<span class="n">${it.i === cur ? '▶' : it.n}</span>` +
+    `<span class="fv${fav ? ' on' : ''}" data-fav="1" title="お気に入り（L）">${fav ? '★' : '☆'}</span>` +
+    `<span class="t">${esc(t.title)}</span>` +
+    `<span class="c pl">${plTxt}</span>` +
+    metaHtml(t) +
+    `<span class="c d">${fmtTime(t.a && t.a.dur)}</span></div>`;
+}
+
+function findItem(y) {
+  let lo = 0, hi = items.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (offsets[m] <= y) lo = m; else hi = m - 1; }
+  return lo;
+}
+let lastRange = '';
+function render() {
+  if (!items.length) { win.innerHTML = ''; stick.innerHTML = ''; return; }
+  const top = list.scrollTop, h = list.clientHeight;
+  const s = Math.max(0, findItem(top) - 8), e = Math.min(items.length - 1, findItem(top + h) + 8);
+  const key = s + ':' + e;
+  if (key !== lastRange) {
+    lastRange = key;
+    let html = '';
+    for (let k = s; k <= e; k++) html += items[k].h ? headerHtml(items[k].h) : rowHtml(items[k]);
+    win.style.top = offsets[s] + 'px';
+    win.innerHTML = html;
+    if (cur >= 0) kickAnim();
+  }
+  // 固定見出し
+  const ti = items[findItem(top)];
+  const g = ti.h || ti.g;
+  if (stick.dataset.g !== g.group || stick.dataset.c !== String(g.count)) {
+    stick.dataset.g = g.group; stick.dataset.c = String(g.count);
+    stick.innerHTML = headerHtml(g);
+  }
+  stick.style.visibility = top > 0 ? '' : 'hidden';
+}
+function refreshRows() { lastRange = ''; render(); }
+list.addEventListener('scroll', () => requestAnimationFrame(render), {passive: true});
+window.addEventListener('resize', () => { lastRange = ''; render(); });
+
+// 再生中の曲へ移動。絞り込みで隠れていれば、その曲のアルバムを表示する
+function jumpToCurrent() {
+  if (cur < 0) { toast('再生中の曲はありません'); return; }
+  if (!view.includes(cur)) {
+    const t = tracks[cur];
+    $('q').value = '';
+    if (favOnly) { favOnly = false; $('favOnly').classList.remove('on'); $('favOnly').textContent = '☆ お気に入り'; }
+    $('artistSel').value = t.artist; fillAlbums(); $('albumSel').value = t.album;
+    rebuild(false);
+  }
+  const k = items.findIndex(it => it.i === cur);
+  if (k < 0) return;
+  const target = Math.max(0, Math.min(offsets[k] - list.clientHeight / 3, list.scrollHeight - list.clientHeight));
+  smoothScroll(target, () => {
+    const row = win.querySelector(`.tr[data-i="${cur}"]`);
+    if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
+  });
+}
+// 遠くても短時間で着くイージング付きスクロール（途中でホイール操作したら中止）
+let scrollAnim = null;
+function smoothScroll(target, done) {
+  if (scrollAnim) cancelAnimationFrame(scrollAnim.id);
+  const from = list.scrollTop, dist = target - from;
+  if (Math.abs(dist) < 2) { done && done(); return; }
+  const dur = Math.min(900, 280 + Math.log10(1 + Math.abs(dist)) * 120);
+  const t0 = performance.now();
+  const ease = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const step = now => {
+    const x = Math.min(1, (now - t0) / dur);
+    list.scrollTop = from + dist * ease(x);
+    render();
+    if (x < 1) scrollAnim.id = requestAnimationFrame(step);
+    else { scrollAnim = null; done && done(); }
+  };
+  scrollAnim = {id: requestAnimationFrame(step)};
+}
+list.addEventListener('wheel', () => { if (scrollAnim) { cancelAnimationFrame(scrollAnim.id); scrollAnim = null; } }, {passive: true});
+$('nowLoc').addEventListener('click', jumpToCurrent);
+$('nowFav').addEventListener('click', () => { if (cur >= 0) toggleFav(cur); });
+$('nowTitle').addEventListener('click', jumpToCurrent);
+
+function scrollToTrack(i) {
+  // 次の曲・前の曲などで再生中の行が画面の外（または端）にあるとき、なめらかに移動して光らせる
+  const k = items.findIndex(it => it.i === i);
+  if (k < 0) return;
+  const y = offsets[k], h = list.clientHeight, top = list.scrollTop;
+  const flash = () => {
+    const row = win.querySelector(`.tr[data-i="${i}"]`);
+    if (row) { row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); }
+  };
+  if (y < top + HH || y + RH > top + h - RH) {
+    const target = Math.max(0, Math.min(y - h / 3, list.scrollHeight - h));
+    smoothScroll(target, flash);
+  }
+}
+
+list.addEventListener('click', e => {
+  const hd = e.target.closest('.hd');
+  if (hd) {
+    const first = view.find(i => tracks[i].group === hd.dataset.g && tracks[i].ok);
+    if (first !== undefined) { history = []; load(first, true); }
+    return;
+  }
+  const row = e.target.closest('.tr');
+  if (!row) return;
+  const i = +row.dataset.i;
+  if (e.target.dataset.fav) { toggleFav(i); return; }
+  // 再生中の行は、ブロックの範囲をクリックするとその位置へシーク
+  if (i === cur) {
+    const svg = row.querySelector('svg.wv');
+    if (svg && audio.duration) {
+      const r = svg.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right) {
+        audio.currentTime = Math.min(audio.duration - 0.5, Math.max(0, (e.clientX - r.left) / BLOCK_PX * BLOCK_SEC));
+        if (audio.paused) startPlay();
+        return;
+      }
+    }
+  }
+  if (!tracks[i].ok) { toast('この形式はChromeで再生できません'); return; }
+  history = [];
+  load(i, true);
+});
+
+// ---------------------------------------------------------------- お気に入り・再生回数（サーバーに保存）
+async function loadUser() {
+  try {
+    const u = await api('/api/userdata');
+    user.fav = u.fav && typeof u.fav === 'object' ? u.fav : {};
+    user.plays = u.plays && typeof u.plays === 'object' ? u.plays : {};
+  } catch {}
+}
+let saveTimer = null;
+function saveUser() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushUser, 1500);
+}
+function flushUser() {
+  clearTimeout(saveTimer); saveTimer = null;
+  return fetch('/api/userdata', {method: 'PUT', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({fav: user.fav, plays: user.plays}), keepalive: true}).catch(() => {});
+}
+window.addEventListener('pagehide', () => { if (saveTimer) flushUser(); });
+function toggleFav(i) {
+  const p = tracks[i].path;
+  if (user.fav[p]) delete user.fav[p]; else user.fav[p] = 1;
+  saveUser();
+  if (favOnly) rebuild(false); else refreshRows();
+  if (i === cur) updateNow();
+  const fv = win.querySelector(`.tr[data-i="${i}"] .fv`);
+  if (fv && user.fav[p]) fv.classList.add('pop');
+  if (i === cur && user.fav[p]) { const nf = $('nowFav'); nf.classList.remove('pop'); void nf.offsetWidth; nf.classList.add('pop'); }
+}
+
+// ---------------------------------------------------------------- 音量そろえ（Web Audio）
+const MAX_BOOST = 12;              // 持ち上げは最大 +12 dB
+let analyser = null, analyserBuf = null;
+let ctx = null, gainNode = null;
+function ensureAudioGraph() {
+  if (ctx) return;
+  ctx = new AudioContext();
+  const src = ctx.createMediaElementSource(audio);
+  gainNode = ctx.createGain();
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = 1024;
+  analyserBuf = new Float32Array(analyser.fftSize);
+  src.connect(gainNode).connect(ctx.destination);
+  gainNode.connect(analyser);
+  applyGain();
+}
+function gainInfo(t) {
+  if (norm === 'off' || !t) return {db: 0, capped: false};
+  const L = t.a && typeof t.a.lufs === 'number' ? t.a.lufs : medianLufs;
+  if (L === null) return {db: 0, capped: false};
+  let db = +norm - L, capped = false;
+  if (db > 0) {
+    const pk = t.a && typeof t.a.peak === 'number' ? t.a.peak : -1;
+    const room = -1 - pk;                 // ピークが -1 dBFS を超えない範囲まで
+    if (db > room) { db = Math.max(0, room); capped = true; }
+    if (db > MAX_BOOST) { db = MAX_BOOST; capped = true; }
+  }
+  return {db, capped};
+}
+function applyGain() {
+  const t = cur >= 0 ? tracks[cur] : null;
+  const gi = gainInfo(t);
+  if (gainNode) gainNode.gain.setTargetAtTime(Math.pow(10, gi.db / 20), ctx.currentTime, 0.05);
+  updateNow();
+}
+function updateNow() {
+  const t = cur >= 0 ? tracks[cur] : null;
+  if (!t) return;
+  const nowEl = $('now');
+  if (nowEl.dataset.p !== t.path) {
+    nowEl.dataset.p = t.path;
+    nowEl.classList.remove('swap'); void nowEl.offsetWidth; nowEl.classList.add('swap');
+  }
+  $('nowTitle').textContent = t.title;
+  const fav = !!user.fav[t.path];
+  $('nowFav').textContent = fav ? '★' : '☆';
+  $('nowFav').classList.toggle('on', fav);
+  $('nowAlbum').textContent = t.album || '';
+  $('nowArtist').textContent = t.artist;
+  const gi = gainInfo(t);
+  $('nowTitle').parentElement.title = t.a && typeof t.a.lufs === 'number'
+    ? `${t.a.lufs.toFixed(1)} LUFS · 補正 ${gi.db >= 0 ? '+' : ''}${gi.db.toFixed(1)} dB${gi.capped ? '（上限）' : ''}` : '';
+}
+$('normSel').value = norm;
+$('normSel').addEventListener('change', () => { norm = $('normSel').value; store.set('norm2', norm); applyGain(); refreshRows(); });
+audio.volume = userVol;
+$('vol').value = userVol;
+$('vol').addEventListener('input', () => { userVol = +$('vol').value; audio.volume = userVol; store.set('volume', userVol); });
+
+// ---------------------------------------------------------------- 再生
+function queue() {
+  const q = view.filter(i => tracks[i].ok);
+  return q.length ? q : tracks.map((t, i) => t.ok ? i : -1).filter(i => i >= 0);
+}
+function load(i, play) {
+  cur = i; counted = false; listened = 0; lastPos = 0;
+  const t = tracks[i];
+  audio.src = t.url;
+  store.set('last', t.path);
+  document.title = t.title + ' – Music';
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({title: t.title, artist: t.artist, album: t.album});
+  }
+  applyGain();
+  refreshRows();
+  scrollToTrack(i);
+  if (play) startPlay();
+}
+function startPlay() {
+  ensureAudioGraph();
+  if (ctx.state === 'suspended') ctx.resume();
+  audio.play().catch(() => {});
+}
+function next(auto) {
+  const q = queue();
+  if (!q.length) return;
+  if (cur < 0) return load(shuffle ? q[Math.floor(Math.random() * q.length)] : q[0], true);
+  if (shuffle) {
+    history.push(cur);
+    const pool = q.length > 1 ? q.filter(i => i !== cur) : q;
+    return load(pool[Math.floor(Math.random() * pool.length)], true);
+  }
+  const pos = q.indexOf(cur);
+  if (pos < 0) return load(q[0], true);
+  if (pos + 1 < q.length) return load(q[pos + 1], true);
+  if (repeat === 'all' || !auto) return load(q[0], true);
+  audio.pause();
+}
+function prev() {
+  if (audio.currentTime > 3 || cur < 0) { audio.currentTime = 0; return; }
+  if (shuffle && history.length) return load(history.pop(), true);
+  const q = queue();
+  const pos = q.indexOf(cur);
+  load(q[pos > 0 ? pos - 1 : q.length - 1], true);
+}
+function toggle() {
+  if (cur < 0) return next(false);
+  audio.paused ? startPlay() : audio.pause();
+}
+
+audio.addEventListener('ended', () => {
+  errStreak = 0;
+  if (repeat === 'one') { audio.currentTime = 0; counted = false; listened = 0; lastPos = 0; audio.play(); }
+  else next(true);
+});
+audio.addEventListener('playing', () => { errStreak = 0; });
+audio.addEventListener('error', () => {
+  if (cur < 0 || !audio.src) return;
+  tracks[cur].ok = false;
+  toast('再生できませんでした：' + tracks[cur].title);
+  if (++errStreak < 5) setTimeout(() => next(true), 400);
+  else refreshRows();
+});
+
+// 再生回数：実際に再生した時間の合計が 30秒 か 曲の半分 に達したら1回（シークで飛ばした分は数えない）
+let listened = 0, lastPos = 0;
+audio.addEventListener('seeking', () => { lastPos = audio.currentTime; });
+audio.addEventListener('timeupdate', () => {
+  const d = audio.currentTime - lastPos;
+  lastPos = audio.currentTime;
+  if (!audio.paused && d > 0 && d < 1.5) listened += d;
+  if (counted || cur < 0 || !audio.duration) return;
+  if (listened >= Math.min(30, audio.duration * 0.5)) {
+    counted = true;
+    const p = tracks[cur].path, pl = user.plays[p] || [0, 0];
+    user.plays[p] = [pl[0] + 1, Date.now()];
+    saveUser();
+    refreshRows();
+    updateNow();
+  }
+});
+
+// ---------------------------------------------------------------- 再生中の行のアニメーション
+let animId = null, pulseLv = 0, slowDb = -60, beat = 0;
+function animate() {
+  animId = null;
+  if (cur < 0) return;
+  const svg = win.querySelector('.tr.cur svg.wv');
+  if (svg) {
+    const pos = audio.currentTime || 0;
+    svg.querySelector('.pc').setAttribute('width', (pos / BLOCK_SEC * BLOCK_PX).toFixed(1));
+    // 今の音量（補正後）と、直前の平均より急に大きくなった分（アタック）で明るさを決める
+    let lv = 0, hit = 0;
+    if (analyser && !audio.paused) {
+      analyser.getFloatTimeDomainData(analyserBuf);
+      let sum = 0;
+      for (let i = 0; i < analyserBuf.length; i++) sum += analyserBuf[i] * analyserBuf[i];
+      const db = 10 * Math.log10(sum / analyserBuf.length + 1e-12);
+      lv = Math.max(0, Math.min(1, (db + 40) / 32));
+      hit = Math.max(0, Math.min(1, (db - slowDb) / 5));
+      slowDb += (db - slowDb) * 0.06;
+    }
+    pulseLv = lv > pulseLv ? lv : Math.max(lv, pulseLv - 0.03);
+    beat = hit > beat ? hit : Math.max(0, beat - 0.07);
+    const g = Math.min(1, 0.25 * pulseLv + 0.85 * beat * pulseLv);
+    svg.querySelector('.glow').setAttribute('opacity', (g * 0.9).toFixed(3));
+    svg.querySelector('.glow2').setAttribute('opacity', g.toFixed(3));
+  }
+  if (!audio.paused || pulseLv > 0.01 || beat > 0.01) animId = requestAnimationFrame(animate);
+}
+function kickAnim() { if (!animId) animId = requestAnimationFrame(animate); }
+audio.addEventListener('play', kickAnim);
+audio.addEventListener('seeked', kickAnim);
+audio.addEventListener('loadedmetadata', kickAnim);
+
+// ---------------------------------------------------------------- 操作部
+let seeking = false;
+audio.addEventListener('timeupdate', () => {
+  $('tCur').textContent = fmtTime(audio.currentTime) || '0:00';
+  if (!seeking && audio.duration) $('seek').value = audio.currentTime / audio.duration * 1000;
+});
+audio.addEventListener('durationchange', () => { $('tDur').textContent = fmtTime(audio.duration) || '0:00'; });
+const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a.5.5 0 0 0 .77.42l10.2-6.5a.5.5 0 0 0 0-.84L8.77 5.08A.5.5 0 0 0 8 5.5z"/></svg>', ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
+audio.addEventListener('play', () => { $('playBtn').innerHTML = ICON_PAUSE; });
+audio.addEventListener('pause', () => { $('playBtn').innerHTML = ICON_PLAY; });
+$('seek').addEventListener('input', () => {
+  seeking = true;
+  if (audio.duration) $('tCur').textContent = fmtTime($('seek').value / 1000 * audio.duration);
+});
+$('seek').addEventListener('change', () => {
+  if (audio.duration) audio.currentTime = $('seek').value / 1000 * audio.duration;
+  seeking = false;
+});
+
+function paintModes() {
+  $('shufBtn').classList.toggle('on', shuffle);
+  $('shufBtn').title = 'シャッフル：' + (shuffle ? 'オン' : 'オフ');
+  $('repBtn').classList.toggle('on', repeat !== 'off');
+  $('repBtn').classList.toggle('one', repeat === 'one');
+  $('repBtn').title = {off: 'リピート：オフ', all: 'リピート：全曲', one: 'リピート：1曲'}[repeat];
+}
+$('shufBtn').onclick = () => { shuffle = !shuffle; history = []; store.set('shuffle', shuffle); paintModes(); };
+$('repBtn').onclick = () => { repeat = {off: 'all', all: 'one', one: 'off'}[repeat]; store.set('repeat', repeat); paintModes(); };
+$('playBtn').onclick = toggle;
+$('nextBtn').onclick = () => next(false);
+$('prevBtn').onclick = prev;
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input[type=search], select')) {
+    if (e.key === 'Escape') e.target.blur();
+    return;
+  }
+  if (e.key === ' ') { e.preventDefault(); toggle(); }
+  else if (e.key === 'ArrowRight' && e.shiftKey) next(false);
+  else if (e.key === 'ArrowLeft' && e.shiftKey) prev();
+  else if (e.key === 'ArrowRight') audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 5);
+  else if (e.key === 'ArrowLeft') audio.currentTime = Math.max(0, audio.currentTime - 5);
+  else if ((e.key === 'l' || e.key === 'L') && cur >= 0) toggleFav(cur);
+  else if (e.key === 'c' || e.key === 'C') jumpToCurrent();
+  else if (e.key === '/' || (e.key === 'f' && e.metaKey)) { e.preventDefault(); $('q').focus(); }
+});
+
+if ('mediaSession' in navigator) {
+  const ms = navigator.mediaSession;
+  ms.setActionHandler('play', () => startPlay());
+  ms.setActionHandler('pause', () => audio.pause());
+  ms.setActionHandler('previoustrack', prev);
+  ms.setActionHandler('nexttrack', () => next(false));
+  try { ms.setActionHandler('seekto', d => { audio.currentTime = d.seekTime; }); } catch {}
+}
+
+let tTimer;
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(tTimer); tTimer = setTimeout(() => el.classList.remove('show'), Math.max(3000, msg.length * 90));
+}
+
+// ---------------------------------------------------------------- 起動
+(async () => {
+  paintModes();
+  if (location.protocol === 'file:') {
+    win.innerHTML = '<div class="msg">このページは直接開けません。<br><code>__player__/プレイヤーを開く.command</code> をダブルクリックして起動してください。</div>';
+    return;
+  }
+  await loadUser();
+  await loadLibrary(false);
+  if (cur >= 0) {
+    audio.src = tracks[cur].url;
+    applyGain();
+    refreshRows();
+    scrollToTrack(cur);
+  }
+})();
+})();
+</script>
+</body>
+</html>
