@@ -120,7 +120,7 @@ main{flex:1;overflow:auto;position:relative;outline:none}
 #stick .hd{pointer-events:auto}
 #spacer{position:relative}
 #win{position:absolute;left:0;right:0;top:0}
-.hd{height:var(--hh);background:var(--bg);padding:14px 16px 0;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:10px;align-items:baseline;white-space:nowrap;overflow:hidden}
+.hd{height:var(--hh);background:var(--bg);padding:0 16px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:10px;align-items:center;white-space:nowrap;overflow:hidden}
 .hd .ar{font-weight:600;font-size:13px}
 .hd .al{color:var(--sub);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .hd .st{color:var(--dim);font-size:11px;margin-left:auto;font-variant-numeric:tabular-nums}
@@ -151,7 +151,8 @@ main{flex:1;overflow:auto;position:relative;outline:none}
 .msg{padding:40px 24px;color:var(--sub);text-align:center;line-height:1.9}
 .msg code{background:var(--panel);padding:2px 6px;border-radius:4px;color:var(--text)}
 footer{border-top:1px solid var(--line);background:var(--panel);padding:10px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,2fr) minmax(0,1fr);gap:20px;align-items:center}
-#now{min-width:0}
+#now{min-width:0;display:flex;gap:12px;align-items:center}
+#nowTxt{min-width:0;flex:1}
 #now.swap{animation:swap .45s cubic-bezier(.2,.8,.2,1)}
 @keyframes swap{0%{opacity:0;transform:translateX(24px)}100%{opacity:1;transform:none}}
 #nowTop{display:flex;align-items:center;gap:6px;min-width:0}
@@ -187,6 +188,21 @@ input[type=range]{flex:1;accent-color:var(--acc);cursor:pointer}
 .row label{color:var(--sub);font-size:12px;white-space:nowrap}
 .row select{font-size:12px;padding:3px 6px;max-width:200px}
 #vol{max-width:140px}
+.art{position:relative;flex:none;display:grid;place-items:center;background:#22262c;color:var(--dim);overflow:hidden}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.art.sm{width:32px;height:32px;border-radius:4px;font-size:14px}
+.art.lg{width:56px;height:56px;border-radius:6px;font-size:22px}
+svg.i{width:1em;height:1em;vertical-align:-.15em;flex:none;pointer-events:none}
+#tabs button svg.i{width:15px;height:15px;margin-right:6px;vertical-align:-3px}
+.btn svg.i,.tbtn svg.i{margin-right:5px;vertical-align:-2px}
+.tbtn.ico svg.i,.btn.ico svg.i{margin-right:0}
+header h1 svg.i{color:var(--acc);margin-right:4px}
+.sr .grip svg.i{width:14px;height:14px}
+.sr .rm svg.i{width:13px;height:13px}
+.exa .tg svg.i{width:13px;height:13px;vertical-align:-2px}
+.side .it svg.i{align-self:center}
+.side .it.act{color:var(--acc)}
+.side .sep{height:1px;background:var(--line);margin:6px 12px}
 #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#333;color:#fff;padding:8px 14px;border-radius:6px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:9}
 #toast.show{opacity:.95}
 @media (max-width:980px){.tr .lb,.tr .fm,.tr .wait{display:none}}
@@ -195,14 +211,14 @@ input[type=range]{flex:1;accent-color:var(--acc);cursor:pointer}
 </head>
 <body>
 <header>
-  <h1>♪ Music</h1>
+  <h1><i data-ic="note"></i>Music</h1>
   <nav id="tabs">
-    <button data-tab="lib" class="on">ライブラリ</button>
-    <button data-tab="queue">キュー<span class="badge" id="qBadge"></span></button>
-    <button data-tab="lists">プレイリスト</button>
-    <button data-tab="hist">履歴</button>
-    <button data-tab="dash">ダッシュボード</button>
-    <button data-tab="set">設定</button>
+    <button data-tab="lib" class="on"><i data-ic="lib"></i>ライブラリ</button>
+    <button data-tab="queue"><i data-ic="queue"></i>キュー<span class="badge" id="qBadge"></span></button>
+    <button data-tab="lists"><i data-ic="lists"></i>プレイリスト</button>
+    <button data-tab="hist"><i data-ic="hist"></i>履歴</button>
+    <button data-tab="dash"><i data-ic="dash"></i>ダッシュボード</button>
+    <button data-tab="set"><i data-ic="set"></i>設定</button>
   </nav>
   <span id="info"></span>
 </header>
@@ -211,8 +227,8 @@ input[type=range]{flex:1;accent-color:var(--acc);cursor:pointer}
     <input id="q" type="search" placeholder="曲名・アーティスト・アルバムで検索">
     <select id="artistSel"><option value="">すべてのアーティスト</option></select>
     <select id="albumSel" disabled><option value="">すべてのアルバム</option></select>
-    <button id="favOnly" class="tbtn" title="お気に入りだけ表示">☆ お気に入り</button>
-    <button id="rescan" class="tbtn" title="フォルダを読み直す（曲を追加・削除したとき）">↻</button>
+    <button id="favOnly" class="tbtn" title="お気に入りだけ表示"><i data-ic="star"></i>お気に入り</button>
+    <button id="rescan" class="tbtn ico" title="フォルダを読み直す（曲を追加・削除したとき）"><i data-ic="refresh"></i></button>
   </div>
   <main id="list" tabindex="-1">
     <div id="stick"></div>
@@ -226,7 +242,7 @@ input[type=range]{flex:1;accent-color:var(--acc);cursor:pointer}
 <section id="v-set" class="view"><div class="pane" id="setPane"></div></section>
 <div id="menu" hidden></div>
 <footer>
-  <div id="now"><div id="nowTop"><button id="nowFav" class="ib" title="お気に入り（L）">☆</button><span id="nowTitle" title="クリックで再生中の曲の場所へ（C）">—</span><button id="nowLoc" class="ib" title="再生中の曲の場所へ（C）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div><div id="nowAlbum"></div><div id="nowArtist"></div></div>
+  <div id="now"><span class="art lg" id="nowArt"><i data-ic="note"></i></span><div id="nowTxt"><div id="nowTop"><button id="nowFav" class="ib" title="お気に入り（L）"><i data-ic="star"></i></button><span id="nowTitle" title="クリックで再生中の曲の場所へ（C）">—</span><button id="nowLoc" class="ib" title="再生中の曲の場所へ（C）"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button></div><div id="nowAlbum"></div><div id="nowArtist"></div></div></div>
   <div id="center">
     <div id="btns">
       <button id="shufBtn" class="mode" title="シャッフル"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/></svg></button>
@@ -259,6 +275,35 @@ input[type=range]{flex:1;accent-color:var(--acc);cursor:pointer}
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ---------------------------------------------------------------- アイコン（再生バーと同じ線幅2・角丸の作法）
+const ICONS = {
+  note: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  lib: '<path d="M4 4v16"/><path d="M8 7v13"/><path d="M12 5v15"/><path d="m16 6 4 14"/>',
+  queue: '<path d="M3 6h13M3 12h9M3 18h7"/><path d="M15 13.5v7l6-3.5z" fill="currentColor"/>',
+  lists: '<path d="M3 6h12M3 12h12M3 18h7"/><circle cx="15.5" cy="18" r="2.5"/><path d="M18 18V9l3-1"/>',
+  hist: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  dash: '<path d="M3 21h18"/><path d="M6 17v-5M11 17V6M16 17v-8M21 17v-3"/>',
+  set: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
+  starF: '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="currentColor"/>',
+  refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/>',
+  more: '<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  play: '<path d="M8 5.5v13a.5.5 0 0 0 .77.42l10.2-6.5a.5.5 0 0 0 0-.84L8.77 5.08A.5.5 0 0 0 8 5.5z" fill="currentColor" stroke="none"/>',
+  chevR: '<path d="m9 6 6 6-6 6"/>',
+  chevD: '<path d="m6 9 6 6 6-6"/>',
+  grip: '<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></g>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  shuffle: '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>',
+  queueAdd: '<path d="M3 6h12M3 12h12M3 18h8"/><path d="M18 14v7M14.5 17.5h7"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  trash: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
+  sort: '<path d="M7 4v16M3 16l4 4 4-4"/><path d="M17 20V4M13 8l4-4 4 4"/>',
+  dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="8.5" r="1.4"/><circle cx="15.5" cy="8.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="8.5" cy="15.5" r="1.4"/><circle cx="15.5" cy="15.5" r="1.4"/></g>',
+};
+const ic = name => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+document.querySelectorAll('i[data-ic]').forEach(el => { el.outerHTML = ic(el.dataset.ic); });
+
 const audio = new Audio();
 audio.preload = 'auto';
 
@@ -458,6 +503,8 @@ async function loadLibrary(keepScroll) {
     (a.artist === ROOT) - (b.artist === ROOT) ||
     collator.compare(a.artist, b.artist) || collator.compare(a.album, b.album) || collator.compare(a.title, b.title));
   byPath = new Map(tracks.map((t, i) => [t.path, i]));
+  firstOf = new Map();
+  tracks.forEach((t, i) => { if (!firstOf.has(t.group)) firstOf.set(t.group, i); });
   calcMedian();
   fillArtists();
   cur = curPath && byPath.has(curPath) ? byPath.get(curPath) : -1;
@@ -502,6 +549,27 @@ function updateInfo(st) {
   $('info').innerHTML = s;
 }
 
+// ---------------------------------------------------------------- ジャケット
+// アルバムの画像は、そのアルバムの1曲目（並び順で最初の曲）に埋め込まれた画像を使う。
+// 埋め込みがなければサーバーが同じフォルダの cover.jpg などを探す。どちらもなければ音符のまま。
+let firstOf = new Map();          // group → 1曲目のインデックス
+const noCover = new Set();        // 画像がないと分かったアルバム
+function coverUrl(group) {
+  const i = firstOf.get(group);
+  if (i === undefined || noCover.has(group)) return '';
+  const t = tracks[i];
+  return '/api/cover?p=' + encodeURIComponent(t.path) + (t.a && t.a.mtime ? '&v=' + t.a.mtime : '');
+}
+function artHtml(group, size) {
+  const u = coverUrl(group);
+  return `<span class="art ${size}">${ic('note')}` +
+    (u ? `<img class="cv" src="${esc(u)}" alt="" loading="lazy" decoding="async" data-g="${esc(group)}">` : '') + '</span>';
+}
+document.addEventListener('error', e => {
+  const im = e.target;
+  if (im && im.classList && im.classList.contains('cv')) { noCover.add(im.dataset.g); im.remove(); }
+}, true);
+
 // ---------------------------------------------------------------- アーティスト / アルバム
 let albumsOf = new Map();
 function fillArtists() {
@@ -538,7 +606,7 @@ function fillAlbums() {
 }
 $('artistSel').addEventListener('change', () => { fillAlbums(); rebuild(true); });
 $('albumSel').addEventListener('change', () => rebuild(true));
-$('favOnly').addEventListener('click', () => { favOnly = !favOnly; $('favOnly').classList.toggle('on', favOnly); $('favOnly').textContent = (favOnly ? '★' : '☆') + ' お気に入り'; rebuild(true); });
+$('favOnly').addEventListener('click', () => { favOnly = !favOnly; $('favOnly').classList.toggle('on', favOnly); $('favOnly').innerHTML = ic(favOnly ? 'starF' : 'star') + 'お気に入り'; rebuild(true); });
 $('rescan').addEventListener('click', async () => { toast('フォルダを読み直しています…'); await loadLibrary(true); toast('読み直しました'); });
 let qTimer;
 $('q').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => rebuild(true), 150); });
@@ -580,7 +648,7 @@ function rebuild(toTop) {
 
 function headerHtml(g) {
   const st = `${g.count}曲` + (g.dur ? ` · ${g.miss ? '≈' : ''}${fmtLong(g.dur)}` : '');
-  return `<div class="hd" data-g="${esc(g.group)}" title="クリックでこのアルバムを最初から再生"><span class="ar">${esc(g.artist)}</span><span class="al">${esc(g.album)}</span><span class="st">${st}</span></div>`;
+  return `<div class="hd" data-g="${esc(g.group)}" title="クリックでこのアルバムを最初から再生">${artHtml(g.group, 'sm')}<span class="ar">${esc(g.artist)}</span><span class="al">${esc(g.album)}</span><span class="st">${st}</span></div>`;
 }
 function rowHtml(it) {
   const t = tracks[it.i];
@@ -589,10 +657,10 @@ function rowHtml(it) {
   const plTxt = pl && pl[0] ? `${pl[0]}回 · ${fmtAgo(pl[1])}` : '0回';
   return `<div class="tr${t.ok ? '' : ' ng'}${it.i === cur ? ' cur' : ''}" data-i="${it.i}" title="${esc(t.path)}${t.ok ? '' : '（Chromeで再生できない形式）'}">` +
     (it.i === cur ? waveSvgCur(t) : waveSvg(t)) +
-    `<span class="n">${it.i === cur ? '▶' : it.n}</span>` +
-    `<span class="fv${fav ? ' on' : ''}" data-fav="1" title="お気に入り（L）">${fav ? '★' : '☆'}</span>` +
+    `<span class="n">${it.i === cur ? ic('play') : it.n}</span>` +
+    `<span class="fv${fav ? ' on' : ''}" data-fav="1" title="お気に入り（L）">${ic(fav ? 'starF' : 'star')}</span>` +
     `<span class="t">${esc(t.title)}</span>` +
-    `<span class="mo" data-more="1" title="メニュー">⋯</span>` +
+    `<span class="mo" data-more="1" title="メニュー">${ic('more')}</span>` +
     `<span class="c pl">${plTxt}</span>` +
     metaHtml(t) +
     `<span class="c d">${fmtTime(t.a && t.a.dur)}</span></div>`;
@@ -651,7 +719,7 @@ function jumpToCurrent() {
   if (!view.includes(cur)) {
     const t = tracks[cur];
     $('q').value = '';
-    if (favOnly) { favOnly = false; $('favOnly').classList.remove('on'); $('favOnly').textContent = '☆ お気に入り'; }
+    if (favOnly) { favOnly = false; $('favOnly').classList.remove('on'); $('favOnly').innerHTML = ic('star') + 'お気に入り'; }
     $('artistSel').value = t.artist; fillAlbums(); $('albumSel').value = t.album;
     rebuild(false);
   }
@@ -751,20 +819,80 @@ async function loadUser() {
     user.playlists = arr(u.playlists).filter(x => x && typeof x.name === 'string' && Array.isArray(x.items));
     user.hidden = obj(u.hidden);
     user.dailySince = typeof u.dailySince === 'string' ? u.dailySince : '';
+    synced = JSON.parse(JSON.stringify(user));
+    userLoaded = true;
     if (!u.dailySeeded) seedDaily();
-  } catch {}
+  } catch {
+    // 読み込めなかったときは保存しない（空の状態でファイルを上書きしないように）
+    userLoaded = false;
+  }
 }
-let saveTimer = null;
+// 保存は「最後にサーバーと同じだった状態（synced）」との差分だけを送る。
+// 古いタブが残っていても、そのタブで変えていない項目（除外設定など）は上書きしない。
+const SUBKEYED = ['fav', 'plays', 'hidden', 'daily'];   // 1段下のキーごとに差分を取る項目
+let userLoaded = false, synced = null;
+let saveTimer = null, saving = Promise.resolve();
 function saveUser() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flushUser, 1500);
 }
-function flushUser() {
-  clearTimeout(saveTimer); saveTimer = null;
-  return fetch('/api/userdata', {method: 'PUT', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(user), keepalive: true}).catch(() => {});
+function diffUser() {
+  const patch = {put: {}, set: {}, del: {}};
+  let any = false;
+  for (const k of Object.keys(user)) {
+    const a = user[k], b = synced[k];
+    if (SUBKEYED.includes(k) && a && typeof a === 'object' && b && typeof b === 'object') {
+      for (const s of Object.keys(a)) {
+        if (JSON.stringify(a[s]) !== JSON.stringify(b[s])) { (patch.set[k] = patch.set[k] || {})[s] = a[s]; any = true; }
+      }
+      for (const s of Object.keys(b)) if (!(s in a)) { (patch.del[k] = patch.del[k] || []).push(s); any = true; }
+    } else if (JSON.stringify(a) !== JSON.stringify(b)) { patch.put[k] = a; any = true; }
+  }
+  return any ? patch : null;
 }
-window.addEventListener('pagehide', () => { if (saveTimer) flushUser(); });
+function flushUser(final) {
+  clearTimeout(saveTimer); saveTimer = null;
+  if (!userLoaded) return saving;
+  // 保存は1つずつ順番に（追い越しで古い内容が後から書かれないように）
+  saving = saving.then(() => {
+    const patch = diffUser();
+    if (!patch) return;
+    const sent = JSON.parse(JSON.stringify(user));
+    return fetch('/api/userdata', {method: 'PATCH', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(patch), keepalive: !!final})
+      .then(r => {
+        // 古いサーバー（PATCH を知らない）が動いたままなら、従来どおり全体を書く
+        if (r.status === 501) return fetch('/api/userdata', {method: 'PUT', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(sent), keepalive: !!final});
+        return r;
+      })
+      .then(r => { if (r.ok) synced = sent; else throw new Error(r.status); })
+      .catch(() => { toast('保存に失敗しました（プレイヤーのサーバーが止まっていませんか）'); });
+  });
+  return saving;
+}
+window.addEventListener('pagehide', () => { if (saveTimer) flushUser(true); });
+// 別のタブで変えた内容を取り込む：このタブが前面に戻ったら、保存を済ませてから読み直す
+let pulling = false;
+async function pullUser() {
+  if (pulling) return;
+  pulling = true;
+  try { await pullUserNow(); } finally { pulling = false; }
+}
+async function pullUserNow() {
+  if (saveTimer) flushUser();
+  await saving;
+  if (saveTimer) return;            // 待っている間にまた変更があった
+  const before = JSON.stringify(user);
+  await loadUser();
+  if (!userLoaded || JSON.stringify(user) === before) return;
+  fillArtists();
+  rebuild(false);
+  updateNow();
+  renderActive();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && tracks.length) pullUser(); });
+window.addEventListener('focus', () => { if (tracks.length) pullUser(); });
 function toggleFav(i) {
   const p = tracks[i].path;
   if (user.fav[p]) delete user.fav[p]; else user.fav[p] = 1;
@@ -820,9 +948,14 @@ function updateNow() {
     nowEl.dataset.p = t.path;
     nowEl.classList.remove('swap'); void nowEl.offsetWidth; nowEl.classList.add('swap');
   }
+  const art = $('nowArt');
+  if (art.dataset.g !== t.group || (!art.querySelector('img') && coverUrl(t.group))) {
+    art.dataset.g = t.group;
+    art.outerHTML = artHtml(t.group, 'lg').replace('<span class="art lg">', `<span class="art lg" id="nowArt" data-g="${esc(t.group)}">`);
+  }
   $('nowTitle').textContent = t.title;
   const fav = !!user.fav[t.path];
-  $('nowFav').textContent = fav ? '★' : '☆';
+  $('nowFav').innerHTML = ic(fav ? 'starF' : 'star');
   $('nowFav').classList.toggle('on', fav);
   $('nowAlbum').textContent = t.album || '';
   $('nowArtist').textContent = t.artist;
@@ -862,7 +995,9 @@ function load(i, play) {
   store.set('last', t.path);
   document.title = t.title + ' – Music';
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({title: t.title, artist: t.artist, album: t.album});
+    const cu = coverUrl(t.group);
+    navigator.mediaSession.metadata = new MediaMetadata({title: t.title, artist: t.artist, album: t.album,
+      artwork: cu ? [{src: location.origin + cu, sizes: '300x300', type: 'image/jpeg'}] : []});
   }
   applyGain();
   refreshRows();
@@ -1116,14 +1251,14 @@ function simpleRow(i, o = {}) {
   if (!t) return '';
   const fav = !!user.fav[t.path];
   return `<div class="sr${i === cur ? ' cur' : ''}${t.ok ? '' : ' ng'}" data-i="${i}"${o.k !== undefined ? ` data-k="${o.k}"` : ''}${o.drag ? ' draggable="true"' : ''}>` +
-    (o.drag ? '<span class="grip" title="ドラッグで並べ替え">⋮⋮</span>' : '') +
-    `<span class="n">${i === cur ? '▶' : (o.n || '')}</span>` +
-    `<span class="fv${fav ? ' on' : ''}" data-fav="1">${fav ? '★' : '☆'}</span>` +
+    (o.drag ? `<span class="grip" title="ドラッグで並べ替え">${ic('grip')}</span>` : '') +
+    `<span class="n">${i === cur ? ic('play') : (o.n || '')}</span>` +
+    `<span class="fv${fav ? ' on' : ''}" data-fav="1">${ic(fav ? 'starF' : 'star')}</span>` +
     `<span class="tt"><span class="t">${esc(t.title)}</span><span class="s">${esc(t.artist)}${t.album ? ' / ' + esc(t.album) : ''}</span></span>` +
     (o.extra ? `<span class="x">${o.extra}</span>` : '') +
-    `<span class="mo" data-more="1" title="メニュー">⋯</span>` +
+    `<span class="mo" data-more="1" title="メニュー">${ic('more')}</span>` +
     `<span class="d">${fmtTime(t.a && t.a.dur)}</span>` +
-    (o.rm ? `<span class="rm" data-rm="1" title="${esc(o.rm)}">✕</span>` : '') +
+    (o.rm ? `<span class="rm" data-rm="1" title="${esc(o.rm)}">${ic('x')}</span>` : '') +
     '</div>';
 }
 // 汎用の行クリック（★・⋯・✕・再生）
@@ -1238,7 +1373,7 @@ function openAlbumMenu(e, group) {
 function openAlbumInLibrary(artist, album) {
   showTab('lib');
   $('q').value = '';
-  if (favOnly) { favOnly = false; $('favOnly').classList.remove('on'); $('favOnly').textContent = '☆ お気に入り'; }
+  if (favOnly) { favOnly = false; $('favOnly').classList.remove('on'); $('favOnly').innerHTML = ic('star') + 'お気に入り'; }
   $('artistSel').value = artist; fillAlbums();
   if (album !== undefined) $('albumSel').value = album;
   rebuild(true);
@@ -1255,13 +1390,13 @@ function renderQueue() {
   const el = $('queuePane');
   const qi = user.queue.map(idxOf);
   let h = '';
-  if (cur >= 0) h += '<div class="sec">再生中</div>' + simpleRow(cur, {n: '▶'});
+  if (cur >= 0) h += '<div class="sec">再生中</div>' + simpleRow(cur, {n: ic('play')});
   h += `<div class="ph"><h2>次に再生</h2><span class="st">${user.queue.length}曲${user.queue.length ? ' · ' + totalDur(qi.filter(i => i >= 0)) : ''}</span><span class="sp"></span>` +
-    (user.queue.length ? '<button class="btn" id="qShuf">シャッフル</button><button class="btn dng" id="qClear">クリア</button>' : '') + '</div>';
+    (user.queue.length ? `<button class="btn" id="qShuf">${ic('shuffle')}シャッフル</button><button class="btn dng" id="qClear">${ic('trash')}クリア</button>` : '') + '</div>';
   h += '<div id="qRows">';
   if (!user.queue.length) h += '<div class="empty">キューは空です。曲の「⋯」メニューや右クリックから「次に再生」「キューの最後に追加」で追加できます。</div>';
   else qi.forEach((i, k) => {
-    if (i < 0) h += `<div class="sr ng" data-i="-1" data-k="${k}" draggable="true"><span class="grip">⋮⋮</span><span class="tt"><span class="t">見つからない曲</span><span class="s">${esc(user.queue[k])}</span></span><span class="rm" data-rm="1">✕</span></div>`;
+    if (i < 0) h += `<div class="sr ng" data-i="-1" data-k="${k}" draggable="true"><span class="grip">${ic('grip')}</span><span class="tt"><span class="t">見つからない曲</span><span class="s">${esc(user.queue[k])}</span></span><span class="rm" data-rm="1">${ic('x')}</span></div>`;
     else h += simpleRow(i, {n: k + 1, k, drag: true, rm: 'キューから削除'});
   });
   h += '</div>';
@@ -1304,27 +1439,118 @@ function addToPlaylist(pl, paths) {
   saveUser(); renderActive();
   toast(add.length ? `「${pl.name}」に${add.length}曲追加しました` : `すでに「${pl.name}」に入っています`);
 }
+// 自動プレイリスト：除外されていないアーティストから1曲ずつランダムに選ぶ（並びもランダム）。
+// 自動のものは1つだけで、作るたびに中身を入れ替える。名前を変えたら手放して、次は新しく作る。
+const AUTO_ARTIST1 = 'artist1', AUTO_ARTIST1_NAME = 'アーティストごとに1曲';
+function pickOnePerArtist() {
+  const by = new Map();
+  tracks.forEach((t, i) => {
+    if (t.artist === ROOT || !t.ok || isHidden(t)) return;
+    if (!by.has(t.artist)) by.set(t.artist, []);
+    by.get(t.artist).push(i);
+  });
+  const picks = [...by.values()].map(a => a[Math.floor(Math.random() * a.length)]);
+  for (let k = picks.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [picks[k], picks[j]] = [picks[j], picks[k]]; }
+  return picks.map(i => tracks[i].path);
+}
+function makeArtistPick() {
+  const items = pickOnePerArtist();
+  if (!items.length) { toast('対象のアーティストがいません'); return; }
+  let pl = user.playlists.find(p => p.auto === AUTO_ARTIST1);
+  if (pl) { pl.items = items; pl.created = Date.now(); }
+  else {
+    pl = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: AUTO_ARTIST1_NAME, items, created: Date.now(), auto: AUTO_ARTIST1};
+    user.playlists.push(pl);
+  }
+  plSel = pl.id;
+  saveUser();
+  if (activeTab !== 'lists') showTab('lists'); else renderActive();
+  toast(`${items.length}組のアーティストから1曲ずつ選びました`);
+}
+
+// 並べ替え：プレイリストの並びそのものを書き換える。直後だけ「元に戻す」で1回戻せる
+let plUndo = null;            // {id, before, after}
+const PL_SORTS = [
+  {t: 'アーティスト名（A→Z）', k: 'artist', d: 1},
+  {t: 'アーティスト名（Z→A）', k: 'artist', d: -1},
+  {t: '曲名', k: 'title', d: 1},
+  '-',
+  {t: '再生回数が多い順', k: 'plays', d: -1},
+  {t: '最後に聴いた日が古い順', k: 'last', d: 1},
+  '-',
+  {t: '長さが短い順', k: 'dur', d: 1},
+  {t: '長さが長い順', k: 'dur', d: -1},
+  {t: '音圧が小さい順（静か→大きい）', k: 'lufs', d: 1},
+  {t: '音圧が大きい順（大きい→静か）', k: 'lufs', d: -1},
+  '-',
+  {t: 'ランダムに並べ直す', k: 'random'},
+];
+function sortPlaylist(pl, how) {
+  const before = pl.items.slice();
+  if (how.k === 'random') {
+    for (let k = pl.items.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [pl.items[k], pl.items[j]] = [pl.items[j], pl.items[k]]; }
+  } else {
+    // 値がない曲（見つからない曲・未解析・未再生など）は、向きにかかわらず最後に回す
+    const val = p => {
+      const i = idxOf(p);
+      if (i < 0) return null;
+      const t = tracks[i], a = t.a, pv = user.plays[p];
+      switch (how.k) {
+        case 'artist': return t.artist;
+        case 'title': return t.title;
+        case 'plays': return pv ? pv[0] : 0;
+        case 'last': return pv && pv[1] ? pv[1] : 0;     // 未再生は一番古い扱い
+        case 'dur': return a && a.dur ? a.dur : null;
+        case 'lufs': return a && typeof a.lufs === 'number' ? a.lufs : null;
+      }
+    };
+    const lib = p => idxOf(p);    // 同じ値どうしはライブラリの並び（アルバム → 曲順）
+    const rows = pl.items.map((p, k) => ({p, k, v: val(p), l: lib(p)}));
+    rows.sort((x, y) => {
+      if ((x.v === null) !== (y.v === null)) return x.v === null ? 1 : -1;
+      let c = 0;
+      if (x.v !== null) c = typeof x.v === 'string' ? collator.compare(x.v, y.v) : x.v - y.v;
+      if (c) return c * how.d;
+      if (how.k === 'artist' || how.k === 'title') return (x.l - y.l) || (x.k - y.k);
+      return x.k - y.k;           // それ以外は今の並びを保つ
+    });
+    pl.items = rows.map(r => r.p);
+  }
+  if (JSON.stringify(before) === JSON.stringify(pl.items)) { toast('並びは変わりませんでした'); return; }
+  plUndo = {id: pl.id, before, after: pl.items.slice()};
+  saveUser(); renderActive();
+  toast(`「${how.t}」で並べ替えました`);
+}
+
 function renderLists() {
   if (!user.playlists.some(p => p.id === plSel)) plSel = user.playlists.length ? user.playlists[0].id : null;
   $('plSide').innerHTML = user.playlists.map(p =>
-    `<div class="it${p.id === plSel ? ' on' : ''}" data-id="${esc(p.id)}"><span>${esc(p.name)}</span><span class="ct">${p.items.length}</span></div>`).join('') +
-    '<div class="it" id="plNew" style="color:var(--acc)">＋ 新しいプレイリスト</div>';
+    `<div class="it${p.id === plSel ? ' on' : ''}" data-id="${esc(p.id)}">${p.auto ? ic('dice') : ''}<span>${esc(p.name)}</span><span class="ct">${p.items.length}</span></div>`).join('') +
+    (user.playlists.length ? '<div class="sep"></div>' : '') +
+    `<div class="it act" id="plNew">${ic('plus')}<span>新しいプレイリスト</span></div>` +
+    `<div class="it act" id="plAuto" title="除外していないアーティストから1曲ずつランダムに選びます">${ic('dice')}<span>${user.playlists.some(p => p.auto === AUTO_ARTIST1) ? '1曲ずつを作り直す' : 'アーティスト1曲ずつ'}</span></div>`;
   $('plSide').onclick = e => {
     const it = e.target.closest('.it');
     if (!it) return;
     if (it.id === 'plNew') { createPlaylist(); return; }
+    if (it.id === 'plAuto') { makeArtistPick(); return; }
     plSel = it.dataset.id; renderLists();
   };
   const pane = $('plPane');
   const pl = user.playlists.find(p => p.id === plSel);
-  if (!pl) { pane.innerHTML = '<div class="empty">プレイリストはまだありません。左の「＋ 新しいプレイリスト」から作るか、曲の「⋯」メニューの「プレイリストに追加」から作れます。</div>'; return; }
+  if (!pl) { pane.innerHTML = '<div class="empty">プレイリストはまだありません。左の「新しいプレイリスト」から作るか、曲の「⋯」メニューの「プレイリストに追加」から作れます。<br>「アーティスト1曲ずつ」で、アーティストから1曲ずつ選んだリストも作れます。</div>'; return; }
   const idxs = pl.items.map(idxOf);
   const playable = idxs.filter(i => i >= 0 && tracks[i].ok);
-  let h = `<div class="ph"><h2>${esc(pl.name)}</h2><span class="st">${pl.items.length}曲${playable.length ? ' · ' + totalDur(playable) : ''}</span><span class="sp"></span>` +
-    '<button class="btn pri" id="plPlay">▶ 再生</button><button class="btn" id="plShuf">シャッフル再生</button><button class="btn" id="plQueue">キューに追加</button><button class="btn" id="plRen">名前を変更</button><button class="btn dng" id="plDel">削除</button></div><div id="plRows">';
+  let h = `<div class="ph"><h2>${esc(pl.name)}</h2><span class="st">${pl.items.length}曲${playable.length ? ' · ' + totalDur(playable) : ''}` +
+    '</span>' + (pl.auto ? '<span class="st" title="作り直すと中身が入れ替わります。名前を変えると普通のプレイリストとして残ります" style="color:var(--acc)">自動</span>' : '') + '<span class="sp"></span>' +
+    `<button class="btn pri" id="plPlay">${ic('play')}再生</button><button class="btn" id="plShuf">${ic('shuffle')}シャッフル再生</button><button class="btn" id="plQueue">${ic('queueAdd')}キューに追加</button>` +
+    (pl.auto ? `<button class="btn" id="plRegen">${ic('dice')}作り直す</button>` : '') +
+    `<button class="btn" id="plSort">${ic('sort')}並べ替え</button>` +
+    (plUndo && plUndo.id === pl.id && JSON.stringify(plUndo.after) === JSON.stringify(pl.items) ? '<button class="btn" id="plUndo">元に戻す</button>' : '') +
+    `<button class="btn ico" id="plMore" title="名前を変更・削除">${ic('more')}</button></div><div id="plRows">`;
   if (!pl.items.length) h += '<div class="empty">まだ曲がありません。曲の「⋯」メニューや右クリックから追加できます。</div>';
   idxs.forEach((i, k) => {
-    if (i < 0) h += `<div class="sr ng" data-i="-1" data-k="${k}" draggable="true"><span class="grip">⋮⋮</span><span class="tt"><span class="t">見つからない曲</span><span class="s">${esc(pl.items[k])}</span></span><span class="rm" data-rm="1">✕</span></div>`;
+    if (i < 0) h += `<div class="sr ng" data-i="-1" data-k="${k}" draggable="true"><span class="grip">${ic('grip')}</span><span class="tt"><span class="t">見つからない曲</span><span class="s">${esc(pl.items[k])}</span></span><span class="rm" data-rm="1">${ic('x')}</span></div>`;
     else h += simpleRow(i, {n: k + 1, k, drag: true, rm: 'プレイリストから削除'});
   });
   pane.innerHTML = h + '</div>';
@@ -1342,10 +1568,27 @@ function renderLists() {
     playFrom(playable, playable[Math.floor(Math.random() * playable.length)], pl.name);
   };
   $('plQueue').onclick = () => enqueue(playable.map(i => tracks[i].path), false);
-  $('plRen').onclick = () => { const n = prompt('新しい名前', pl.name); if (n && n.trim()) { pl.name = n.trim(); saveUser(); renderActive(); } };
-  $('plDel').onclick = () => {
+  if ($('plRegen')) $('plRegen').onclick = makeArtistPick;
+  $('plSort').onclick = e => {
+    if (pl.items.length < 2) { toast('並べ替える曲がありません'); return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    openMenu({clientX: r.left, clientY: r.bottom + 4}, PL_SORTS.map(m => m === '-' ? m : {t: m.t, f: () => sortPlaylist(pl, m)}));
+  };
+  if ($('plUndo')) $('plUndo').onclick = () => { pl.items = plUndo.before; plUndo = null; saveUser(); renderActive(); toast('元の並びに戻しました'); };
+  const rename = () => {
+    const n = prompt('新しい名前', pl.name);
+    if (!n || !n.trim() || n.trim() === pl.name) return;
+    pl.name = n.trim();
+    if (pl.auto) { delete pl.auto; toast('名前を変えたので、普通のプレイリストとして残します'); }
+    saveUser(); renderActive();
+  };
+  const remove = () => {
     if (!confirm(`「${pl.name}」を削除しますか？（曲のファイルは消えません）`)) return;
     user.playlists = user.playlists.filter(p => p !== pl); plSel = null; saveUser(); renderActive();
+  };
+  $('plMore').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    openMenu({clientX: r.right - 180, clientY: r.bottom + 4}, [{t: '名前を変更', f: rename}, {t: '削除…', f: remove}]);
   };
 }
 
@@ -1515,7 +1758,7 @@ function renderSet() {
     const n = albumList.reduce((s, [, c]) => s + c, 0);
     const offA = !!user.hidden[ar];
     const open = setOpen.has(ar) || (q && !ar.toLowerCase().includes(q));
-    h += `<div class="exa${offA ? ' off' : ''}" data-ar="${esc(ar)}"><span class="tg" data-tg="1">${open ? '▼' : '▶'}</span>` +
+    h += `<div class="exa${offA ? ' off' : ''}" data-ar="${esc(ar)}"><span class="tg" data-tg="1">${ic(open ? 'chevD' : 'chevR')}</span>` +
       `<input type="checkbox" data-a="1" ${offA ? '' : 'checked'}><span class="nm" data-tg="1">${esc(ar)}</span><span class="ct">${albumList.length}枚 · ${n}曲</span></div>`;
     if (open) for (const [al, c] of albumList) {
       if (q && !ar.toLowerCase().includes(q) && !al.toLowerCase().includes(q)) continue;
