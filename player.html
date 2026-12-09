@@ -818,20 +818,80 @@ async function loadUser() {
     user.playlists = arr(u.playlists).filter(x => x && typeof x.name === 'string' && Array.isArray(x.items));
     user.hidden = obj(u.hidden);
     user.dailySince = typeof u.dailySince === 'string' ? u.dailySince : '';
+    synced = JSON.parse(JSON.stringify(user));
+    userLoaded = true;
     if (!u.dailySeeded) seedDaily();
-  } catch {}
+  } catch {
+    // 読み込めなかったときは保存しない（空の状態でファイルを上書きしないように）
+    userLoaded = false;
+  }
 }
-let saveTimer = null;
+// 保存は「最後にサーバーと同じだった状態（synced）」との差分だけを送る。
+// 古いタブが残っていても、そのタブで変えていない項目（除外設定など）は上書きしない。
+const SUBKEYED = ['fav', 'plays', 'hidden', 'daily'];   // 1段下のキーごとに差分を取る項目
+let userLoaded = false, synced = null;
+let saveTimer = null, saving = Promise.resolve();
 function saveUser() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(flushUser, 1500);
 }
-function flushUser() {
-  clearTimeout(saveTimer); saveTimer = null;
-  return fetch('/api/userdata', {method: 'PUT', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(user), keepalive: true}).catch(() => {});
+function diffUser() {
+  const patch = {put: {}, set: {}, del: {}};
+  let any = false;
+  for (const k of Object.keys(user)) {
+    const a = user[k], b = synced[k];
+    if (SUBKEYED.includes(k) && a && typeof a === 'object' && b && typeof b === 'object') {
+      for (const s of Object.keys(a)) {
+        if (JSON.stringify(a[s]) !== JSON.stringify(b[s])) { (patch.set[k] = patch.set[k] || {})[s] = a[s]; any = true; }
+      }
+      for (const s of Object.keys(b)) if (!(s in a)) { (patch.del[k] = patch.del[k] || []).push(s); any = true; }
+    } else if (JSON.stringify(a) !== JSON.stringify(b)) { patch.put[k] = a; any = true; }
+  }
+  return any ? patch : null;
 }
-window.addEventListener('pagehide', () => { if (saveTimer) flushUser(); });
+function flushUser(final) {
+  clearTimeout(saveTimer); saveTimer = null;
+  if (!userLoaded) return saving;
+  // 保存は1つずつ順番に（追い越しで古い内容が後から書かれないように）
+  saving = saving.then(() => {
+    const patch = diffUser();
+    if (!patch) return;
+    const sent = JSON.parse(JSON.stringify(user));
+    return fetch('/api/userdata', {method: 'PATCH', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(patch), keepalive: !!final})
+      .then(r => {
+        // 古いサーバー（PATCH を知らない）が動いたままなら、従来どおり全体を書く
+        if (r.status === 501) return fetch('/api/userdata', {method: 'PUT', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(sent), keepalive: !!final});
+        return r;
+      })
+      .then(r => { if (r.ok) synced = sent; else throw new Error(r.status); })
+      .catch(() => { toast('保存に失敗しました（プレイヤーのサーバーが止まっていませんか）'); });
+  });
+  return saving;
+}
+window.addEventListener('pagehide', () => { if (saveTimer) flushUser(true); });
+// 別のタブで変えた内容を取り込む：このタブが前面に戻ったら、保存を済ませてから読み直す
+let pulling = false;
+async function pullUser() {
+  if (pulling) return;
+  pulling = true;
+  try { await pullUserNow(); } finally { pulling = false; }
+}
+async function pullUserNow() {
+  if (saveTimer) flushUser();
+  await saving;
+  if (saveTimer) return;            // 待っている間にまた変更があった
+  const before = JSON.stringify(user);
+  await loadUser();
+  if (!userLoaded || JSON.stringify(user) === before) return;
+  fillArtists();
+  rebuild(false);
+  updateNow();
+  renderActive();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && tracks.length) pullUser(); });
+window.addEventListener('focus', () => { if (tracks.length) pullUser(); });
 function toggleFav(i) {
   const p = tracks[i].path;
   if (user.fav[p]) delete user.fav[p]; else user.fav[p] = 1;

@@ -460,6 +460,37 @@ class Handler(BaseHTTPRequestHandler):
 
     do_POST = do_PUT
 
+    def do_PATCH(self):
+        """変わったところだけを書き込む（古いタブが他の項目を上書きしないように）。
+        {"put": {キー: 値}, "set": {キー: {サブキー: 値}}, "del": {キー: [サブキー, …]}}"""
+        if urllib.parse.urlsplit(self.path).path != '/api/userdata':
+            return self._error(404)
+        n = int(self.headers.get('Content-Length') or 0)
+        if n > 50 * 1024 * 1024:
+            return self._error(413)
+        try:
+            patch = json.loads(self.rfile.read(n).decode('utf-8'))
+            if not isinstance(patch, dict):
+                raise ValueError
+        except Exception:
+            return self._error(400, 'bad json')
+        with USER_LOCK:
+            data = read_json(USER_FILE, {})
+            if not isinstance(data, dict):
+                data = {}
+            for k, v in (patch.get('put') or {}).items():
+                data[k] = v
+            for k, subs in (patch.get('set') or {}).items():
+                if not isinstance(data.get(k), dict):
+                    data[k] = {}
+                data[k].update(subs)
+            for k, subs in (patch.get('del') or {}).items():
+                if isinstance(data.get(k), dict):
+                    for s in subs:
+                        data[k].pop(s, None)
+            write_json_atomic(USER_FILE, data)
+        self._json({'ok': True})
+
     def api_library(self):
         files = scan_library()
         keep = {f[0] for f in files}
