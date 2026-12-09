@@ -6,9 +6,11 @@
 - 音量・ダイナミックレンジ・波形・形式は ffmpeg / ffprobe で裏で解析し、
   data/analysis.json に保存します（新しい曲・変わった曲だけ解析）。
 - お気に入り・再生回数は data/userdata.json に保存します。
+- アルバムのジャケットは1曲目の埋め込み画像から作り、data/covers/ にキャッシュします。
 外部ライブラリは使いません（Python 3.8 以降の標準ライブラリのみ）。
 """
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -27,6 +29,9 @@ ROOT = os.path.dirname(PLAYER_DIR)
 DATA_DIR = os.path.join(PLAYER_DIR, 'data')
 ANALYSIS_FILE = os.path.join(DATA_DIR, 'analysis.json')
 USER_FILE = os.path.join(DATA_DIR, 'userdata.json')
+COVER_DIR = os.path.join(DATA_DIR, 'covers')
+COVER_PX = 300
+COVER_NAMES = ('cover', 'folder', 'front', 'album')
 
 ANALYSIS_VERSION = 1
 WAVE_N = 48
@@ -282,6 +287,79 @@ class Analyzer:
                     'ffmpeg': bool(FFMPEG)}
 
 
+# ---------------------------------------------------------------- ジャケット
+# アルバムの1曲目に埋め込まれた画像を、COVER_PX 四方に縮めて data/covers/ にキャッシュする。
+# 埋め込みがなければ、同じフォルダの cover.jpg などを使う。どちらもなければ「なし」を覚えておく。
+COVER_SEM = threading.Semaphore(2)     # ffmpeg を同時に走らせすぎない
+COVER_LOCKS = {}
+COVER_LOCKS_LOCK = threading.Lock()
+
+
+def _cover_lock(key):
+    with COVER_LOCKS_LOCK:
+        return COVER_LOCKS.setdefault(key, threading.Lock())
+
+
+def _ffmpeg_thumb(args, out):
+    tmp = out + '.tmp.jpg'
+    cmd = [FFMPEG, '-nostdin', '-hide_banner', '-loglevel', 'error', '-y'] + args + [
+        '-frames:v', '1', '-vf',
+        "scale='min(%d,iw)':'min(%d,ih)':force_original_aspect_ratio=decrease" % (COVER_PX, COVER_PX),
+        '-q:v', '4', tmp]
+    try:
+        with COVER_SEM:
+            r = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+        if r.returncode == 0 and os.path.getsize(tmp) > 0:
+            os.replace(tmp, out)
+            return True
+    except Exception:
+        pass
+    try:
+        os.remove(tmp)
+    except OSError:
+        pass
+    return False
+
+
+def folder_image(dirpath):
+    try:
+        names = os.listdir(dirpath)
+    except OSError:
+        return None
+    for want in COVER_NAMES:
+        for n in names:
+            stem, _, ext = n.rpartition('.')
+            if stem.lower() == want and ext.lower() in ('jpg', 'jpeg', 'png'):
+                return os.path.join(dirpath, n)
+    return None
+
+
+def cover_for(rel):
+    """曲 rel のジャケット画像のパスを返す（なければ None）。"""
+    full = os.path.realpath(os.path.join(ROOT, rel))
+    root_real = os.path.realpath(ROOT)
+    if not full.startswith(root_real + os.sep) or not os.path.isfile(full) or not FFMPEG:
+        return None
+    st = os.stat(full)
+    key = hashlib.sha1(('%s\0%d\0%d' % (rel, st.st_size, int(st.st_mtime))).encode('utf-8')).hexdigest()
+    out = os.path.join(COVER_DIR, key + '.jpg')
+    none = os.path.join(COVER_DIR, key + '.none')
+    with _cover_lock(key):
+        if os.path.exists(out):
+            return out
+        if os.path.exists(none):
+            return None
+        os.makedirs(COVER_DIR, exist_ok=True)
+        ok = _ffmpeg_thumb(['-i', full, '-map', '0:v:0?', '-an'], out)
+        if not ok:
+            img = folder_image(os.path.dirname(full))
+            ok = bool(img) and _ffmpeg_thumb(['-i', img], out)
+        if ok:
+            return out
+        open(none, 'w').close()
+        return None
+
+
 STORE = None
 ANALYZER = None
 USER_LOCK = threading.Lock()
@@ -339,6 +417,19 @@ class Handler(BaseHTTPRequestHandler):
             elif path == '/api/userdata':
                 with USER_LOCK:
                     self._json(read_json(USER_FILE, {}))
+            elif path == '/api/cover':
+                img = cover_for((q.get('p') or [''])[0])
+                if not img:
+                    return self._error(404, 'no cover')
+                with open(img, 'rb') as f:
+                    body = f.read()
+                self.send_response(200)
+                self.send_header('Content-Type', 'image/jpeg')
+                self.send_header('Content-Length', str(len(body)))
+                self.send_header('Cache-Control', 'max-age=86400')
+                self.end_headers()
+                if self.command != 'HEAD':
+                    self.wfile.write(body)
             elif path.startswith('/m/'):
                 self.send_file(ROOT, path[3:], audio=True)
             elif path.startswith('/__player__/'):
