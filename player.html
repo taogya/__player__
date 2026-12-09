@@ -195,7 +195,7 @@ input[type=range]{flex:1;accent-color:var(--acc);cursor:pointer}
 svg.i{width:1em;height:1em;vertical-align:-.15em;flex:none;pointer-events:none}
 #tabs button svg.i{width:15px;height:15px;margin-right:6px;vertical-align:-3px}
 .btn svg.i,.tbtn svg.i{margin-right:5px;vertical-align:-2px}
-.tbtn.ico svg.i{margin-right:0}
+.tbtn.ico svg.i,.btn.ico svg.i{margin-right:0}
 header h1 svg.i{color:var(--acc);margin-right:4px}
 .sr .grip svg.i{width:14px;height:14px}
 .sr .rm svg.i{width:13px;height:13px}
@@ -298,6 +298,7 @@ const ICONS = {
   queueAdd: '<path d="M3 6h12M3 12h12M3 18h8"/><path d="M18 14v7M14.5 17.5h7"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   trash: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
+  sort: '<path d="M7 4v16M3 16l4 4 4-4"/><path d="M17 20V4M13 8l4-4 4 4"/>',
   dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="8.5" r="1.4"/><circle cx="15.5" cy="8.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="8.5" cy="15.5" r="1.4"/><circle cx="15.5" cy="15.5" r="1.4"/></g>',
 };
 const ic = name => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -1467,6 +1468,60 @@ function makeArtistPick() {
   toast(`${items.length}組のアーティストから1曲ずつ選びました`);
 }
 
+// 並べ替え：プレイリストの並びそのものを書き換える。直後だけ「元に戻す」で1回戻せる
+let plUndo = null;            // {id, before, after}
+const PL_SORTS = [
+  {t: 'アーティスト名（A→Z）', k: 'artist', d: 1},
+  {t: 'アーティスト名（Z→A）', k: 'artist', d: -1},
+  {t: '曲名', k: 'title', d: 1},
+  '-',
+  {t: '再生回数が多い順', k: 'plays', d: -1},
+  {t: '最後に聴いた日が古い順', k: 'last', d: 1},
+  '-',
+  {t: '長さが短い順', k: 'dur', d: 1},
+  {t: '長さが長い順', k: 'dur', d: -1},
+  {t: '音圧が小さい順（静か→大きい）', k: 'lufs', d: 1},
+  {t: '音圧が大きい順（大きい→静か）', k: 'lufs', d: -1},
+  '-',
+  {t: 'ランダムに並べ直す', k: 'random'},
+];
+function sortPlaylist(pl, how) {
+  const before = pl.items.slice();
+  if (how.k === 'random') {
+    for (let k = pl.items.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [pl.items[k], pl.items[j]] = [pl.items[j], pl.items[k]]; }
+  } else {
+    // 値がない曲（見つからない曲・未解析・未再生など）は、向きにかかわらず最後に回す
+    const val = p => {
+      const i = idxOf(p);
+      if (i < 0) return null;
+      const t = tracks[i], a = t.a, pv = user.plays[p];
+      switch (how.k) {
+        case 'artist': return t.artist;
+        case 'title': return t.title;
+        case 'plays': return pv ? pv[0] : 0;
+        case 'last': return pv && pv[1] ? pv[1] : 0;     // 未再生は一番古い扱い
+        case 'dur': return a && a.dur ? a.dur : null;
+        case 'lufs': return a && typeof a.lufs === 'number' ? a.lufs : null;
+      }
+    };
+    const lib = p => idxOf(p);    // 同じ値どうしはライブラリの並び（アルバム → 曲順）
+    const rows = pl.items.map((p, k) => ({p, k, v: val(p), l: lib(p)}));
+    rows.sort((x, y) => {
+      if ((x.v === null) !== (y.v === null)) return x.v === null ? 1 : -1;
+      let c = 0;
+      if (x.v !== null) c = typeof x.v === 'string' ? collator.compare(x.v, y.v) : x.v - y.v;
+      if (c) return c * how.d;
+      if (how.k === 'artist' || how.k === 'title') return (x.l - y.l) || (x.k - y.k);
+      return x.k - y.k;           // それ以外は今の並びを保つ
+    });
+    pl.items = rows.map(r => r.p);
+  }
+  if (JSON.stringify(before) === JSON.stringify(pl.items)) { toast('並びは変わりませんでした'); return; }
+  plUndo = {id: pl.id, before, after: pl.items.slice()};
+  saveUser(); renderActive();
+  toast(`「${how.t}」で並べ替えました`);
+}
+
 function renderLists() {
   if (!user.playlists.some(p => p.id === plSel)) plSel = user.playlists.length ? user.playlists[0].id : null;
   $('plSide').innerHTML = user.playlists.map(p =>
@@ -1490,7 +1545,9 @@ function renderLists() {
     '</span>' + (pl.auto ? '<span class="st" title="作り直すと中身が入れ替わります。名前を変えると普通のプレイリストとして残ります" style="color:var(--acc)">自動</span>' : '') + '<span class="sp"></span>' +
     `<button class="btn pri" id="plPlay">${ic('play')}再生</button><button class="btn" id="plShuf">${ic('shuffle')}シャッフル再生</button><button class="btn" id="plQueue">${ic('queueAdd')}キューに追加</button>` +
     (pl.auto ? `<button class="btn" id="plRegen">${ic('dice')}作り直す</button>` : '') +
-    `<button class="btn" id="plRen">${ic('edit')}名前を変更</button><button class="btn dng" id="plDel">${ic('trash')}削除</button></div><div id="plRows">`;
+    `<button class="btn" id="plSort">${ic('sort')}並べ替え</button>` +
+    (plUndo && plUndo.id === pl.id && JSON.stringify(plUndo.after) === JSON.stringify(pl.items) ? '<button class="btn" id="plUndo">元に戻す</button>' : '') +
+    `<button class="btn ico" id="plMore" title="名前を変更・削除">${ic('more')}</button></div><div id="plRows">`;
   if (!pl.items.length) h += '<div class="empty">まだ曲がありません。曲の「⋯」メニューや右クリックから追加できます。</div>';
   idxs.forEach((i, k) => {
     if (i < 0) h += `<div class="sr ng" data-i="-1" data-k="${k}" draggable="true"><span class="grip">${ic('grip')}</span><span class="tt"><span class="t">見つからない曲</span><span class="s">${esc(pl.items[k])}</span></span><span class="rm" data-rm="1">${ic('x')}</span></div>`;
@@ -1512,16 +1569,26 @@ function renderLists() {
   };
   $('plQueue').onclick = () => enqueue(playable.map(i => tracks[i].path), false);
   if ($('plRegen')) $('plRegen').onclick = makeArtistPick;
-  $('plRen').onclick = () => {
+  $('plSort').onclick = e => {
+    if (pl.items.length < 2) { toast('並べ替える曲がありません'); return; }
+    const r = e.currentTarget.getBoundingClientRect();
+    openMenu({clientX: r.left, clientY: r.bottom + 4}, PL_SORTS.map(m => m === '-' ? m : {t: m.t, f: () => sortPlaylist(pl, m)}));
+  };
+  if ($('plUndo')) $('plUndo').onclick = () => { pl.items = plUndo.before; plUndo = null; saveUser(); renderActive(); toast('元の並びに戻しました'); };
+  const rename = () => {
     const n = prompt('新しい名前', pl.name);
     if (!n || !n.trim() || n.trim() === pl.name) return;
     pl.name = n.trim();
     if (pl.auto) { delete pl.auto; toast('名前を変えたので、普通のプレイリストとして残します'); }
     saveUser(); renderActive();
   };
-  $('plDel').onclick = () => {
+  const remove = () => {
     if (!confirm(`「${pl.name}」を削除しますか？（曲のファイルは消えません）`)) return;
     user.playlists = user.playlists.filter(p => p !== pl); plSel = null; saveUser(); renderActive();
+  };
+  $('plMore').onclick = e => {
+    const r = e.currentTarget.getBoundingClientRect();
+    openMenu({clientX: r.right - 180, clientY: r.bottom + 4}, [{t: '名前を変更', f: rename}, {t: '削除…', f: remove}]);
   };
 }
 
