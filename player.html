@@ -31,7 +31,7 @@ header{display:flex;gap:8px;align-items:center;padding:10px 16px 0;border-bottom
 .ph .st{color:var(--sub);font-size:12px}
 .ph .sp{flex:1}
 .sec{color:var(--sub);font-size:12px;padding:16px 16px 6px}
-.sr{display:flex;gap:10px;align-items:center;height:40px;padding:0 16px;cursor:pointer}
+.sr{user-select:none;display:flex;gap:10px;align-items:center;height:40px;padding:0 16px;cursor:pointer}
 .sr:hover{background:var(--panel)}
 .sr.cur .t,.sr.cur .n{color:var(--acc)}
 .sr.ng{opacity:.35}
@@ -75,7 +75,7 @@ header{display:flex;gap:8px;align-items:center;padding:10px 16px 0;border-bottom
 .card{background:#16191d;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .card .ch{display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .card .ch h3{margin:0;font-size:14px;font-weight:600;margin-right:auto}
-.rk{position:relative;display:flex;gap:10px;align-items:center;height:36px;padding:0 14px;cursor:pointer}
+.rk{user-select:none;position:relative;display:flex;gap:10px;align-items:center;height:36px;padding:0 14px;cursor:pointer}
 .rk:hover{background:var(--panel)}
 .rk .bg{position:absolute;left:0;top:6px;bottom:6px;background:rgba(79,209,165,.12);border-radius:0 4px 4px 0}
 .rk>span{position:relative}
@@ -120,12 +120,12 @@ main{flex:1;overflow:auto;position:relative;outline:none}
 #stick .hd{pointer-events:auto}
 #spacer{position:relative}
 #win{position:absolute;left:0;right:0;top:0}
-.hd{height:var(--hh);background:var(--bg);padding:0 16px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:10px;align-items:center;white-space:nowrap;overflow:hidden}
+.hd{user-select:none;height:var(--hh);background:var(--bg);padding:0 16px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:10px;align-items:center;white-space:nowrap;overflow:hidden}
 .hd .ar{font-weight:600;font-size:13px}
 .hd .al{color:var(--sub);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .hd .st{color:var(--dim);font-size:11px;margin-left:auto;font-variant-numeric:tabular-nums}
 .hd:hover .al{color:var(--acc)}
-.tr{position:relative;height:var(--rh);display:flex;gap:10px;padding:0 16px;cursor:pointer;align-items:center;overflow:hidden}
+.tr{user-select:none;position:relative;height:var(--rh);display:flex;gap:10px;padding:0 16px;cursor:pointer;align-items:center;overflow:hidden}
 .tr:hover{background:var(--panel)}
 .tr svg.wv{position:absolute;left:86px;top:0;height:100%;pointer-events:none}
 .tr>span{position:relative}
@@ -652,7 +652,7 @@ function rebuild(toTop) {
 
 function headerHtml(g) {
   const st = `${g.count}曲` + (g.dur ? ` · ${g.miss ? '≈' : ''}${fmtLong(g.dur)}` : '');
-  return `<div class="hd" data-g="${gAttr(g.group)}" title="クリックでこのアルバムを最初から再生">${artHtml(g.group, 'sm')}<span class="ar">${esc(g.artist)}</span><span class="al">${esc(g.album)}</span><span class="st">${st}</span></div>`;
+  return `<div class="hd" data-g="${gAttr(g.group)}" title="ダブルクリックでこのアルバムを最初から再生">${artHtml(g.group, 'sm')}<span class="ar">${esc(g.artist)}</span><span class="al">${esc(g.album)}</span><span class="st">${st}</span></div>`;
 }
 function rowHtml(it) {
   const t = tracks[it.i];
@@ -774,13 +774,28 @@ function scrollToTrack(i) {
   }
 }
 
-list.addEventListener('click', e => {
+// 再生はダブルクリック（スクロール中の押し間違いで曲が変わらないように）。★・⋯・シークは1回のクリック
+list.addEventListener('dblclick', e => {
   const hd = e.target.closest('.hd');
   if (hd) {
     const first = view.find(i => tracks[i].group === gOf(hd) && tracks[i].ok);
     if (first !== undefined) playFrom(libContext(), first, 'ライブラリ');
     return;
   }
+  const row = e.target.closest('.tr');
+  if (!row || e.target.closest('[data-fav],[data-more]')) return;
+  const i = +row.dataset.i;
+  if (i === cur && onWave(row, e)) return;   // 再生中の行のブロックはシーク用
+  if (!tracks[i].ok) { toast('この形式はChromeで再生できません'); return; }
+  playFrom(libContext(), i, 'ライブラリ');
+});
+function onWave(row, e) {
+  const svg = row.querySelector('svg.wv');
+  if (!svg) return false;
+  const r = svg.getBoundingClientRect();
+  return e.clientX >= r.left && e.clientX <= r.right;
+}
+list.addEventListener('click', e => {
   const row = e.target.closest('.tr');
   if (!row) return;
   const i = +row.dataset.i;
@@ -798,8 +813,6 @@ list.addEventListener('click', e => {
       }
     }
   }
-  if (!tracks[i].ok) { toast('この形式はChromeで再生できません'); return; }
-  playFrom(libContext(), i, 'ライブラリ');
 });
 list.addEventListener('contextmenu', e => {
   const hd = e.target.closest('.hd');
@@ -1273,7 +1286,7 @@ function simpleRow(i, o = {}) {
     (o.rm ? `<span class="rm" data-rm="1" title="${esc(o.rm)}">${ic('x')}</span>` : '') +
     '</div>';
 }
-// 汎用の行クリック（★・⋯・✕・再生）
+// 汎用の行クリック（★・⋯・✕ は1回、再生はダブルクリック）
 function bindRows(el, h) {
   el.onclick = e => {
     const row = e.target.closest('.sr');
@@ -1283,6 +1296,12 @@ function bindRows(el, h) {
     if (!tracks[i]) return;
     if (e.target.dataset.fav) { toggleFav(i); return; }
     if (e.target.dataset.more) { openTrackMenu(e, i, h.menu && h.menu(row)); return; }
+  };
+  el.ondblclick = e => {
+    const row = e.target.closest('.sr');
+    if (!row || e.target.closest('[data-fav],[data-more],[data-rm]')) return;
+    const i = +row.dataset.i;
+    if (!tracks[i]) return;
     if (!tracks[i].ok) { toast('この形式はChromeで再生できません'); return; }
     h.play(row, i);
   };
@@ -1732,8 +1751,12 @@ function renderDash() {
   $('rkRows').onclick = e => {
     const r = e.target.closest('.rk'); if (!r) return;
     const row = rows[+r.dataset.k];
-    if (dashKind === 'track') { if (tracks[row.i].ok) playFrom(libContextFor(row.i), row.i, 'アルバム'); }
-    else openAlbumInLibrary(row.artist, dashKind === 'album' ? row.album : undefined);
+    if (dashKind !== 'track') openAlbumInLibrary(row.artist, dashKind === 'album' ? row.album : undefined);
+  };
+  $('rkRows').ondblclick = e => {
+    const r = e.target.closest('.rk'); if (!r || dashKind !== 'track') return;
+    const row = rows[+r.dataset.k];
+    if (tracks[row.i].ok) playFrom(libContextFor(row.i), row.i, 'アルバム');
   };
   $('rkRows').oncontextmenu = e => {
     const r = e.target.closest('.rk'); if (!r) return;
