@@ -275,6 +275,10 @@ header h1 svg.i{color:var(--acc);margin-right:4px}
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// アルバムのキー（アーティスト + NUL + アルバム）を HTML 属性に入れるときは符号化する。
+// HTML の解析では属性値の NUL が U+FFFD に置き換わり、読み戻すと別のキーになってしまうため。
+const gAttr = g => esc(encodeURIComponent(g));
+const gOf = el => { try { return el.dataset.g == null ? '' : decodeURIComponent(el.dataset.g); } catch { return ''; } };
 // ---------------------------------------------------------------- アイコン（再生バーと同じ線幅2・角丸の作法）
 const ICONS = {
   note: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
@@ -563,11 +567,11 @@ function coverUrl(group) {
 function artHtml(group, size) {
   const u = coverUrl(group);
   return `<span class="art ${size}">${ic('note')}` +
-    (u ? `<img class="cv" src="${esc(u)}" alt="" loading="lazy" decoding="async" data-g="${esc(group)}">` : '') + '</span>';
+    (u ? `<img class="cv" src="${esc(u)}" alt="" loading="lazy" decoding="async" data-g="${gAttr(group)}">` : '') + '</span>';
 }
 document.addEventListener('error', e => {
   const im = e.target;
-  if (im && im.classList && im.classList.contains('cv')) { noCover.add(im.dataset.g); im.remove(); }
+  if (im && im.classList && im.classList.contains('cv')) { noCover.add(gOf(im)); im.remove(); }
 }, true);
 
 // ---------------------------------------------------------------- アーティスト / アルバム
@@ -648,7 +652,7 @@ function rebuild(toTop) {
 
 function headerHtml(g) {
   const st = `${g.count}曲` + (g.dur ? ` · ${g.miss ? '≈' : ''}${fmtLong(g.dur)}` : '');
-  return `<div class="hd" data-g="${esc(g.group)}" title="クリックでこのアルバムを最初から再生">${artHtml(g.group, 'sm')}<span class="ar">${esc(g.artist)}</span><span class="al">${esc(g.album)}</span><span class="st">${st}</span></div>`;
+  return `<div class="hd" data-g="${gAttr(g.group)}" title="クリックでこのアルバムを最初から再生">${artHtml(g.group, 'sm')}<span class="ar">${esc(g.artist)}</span><span class="al">${esc(g.album)}</span><span class="st">${st}</span></div>`;
 }
 function rowHtml(it) {
   const t = tracks[it.i];
@@ -773,7 +777,7 @@ function scrollToTrack(i) {
 list.addEventListener('click', e => {
   const hd = e.target.closest('.hd');
   if (hd) {
-    const first = view.find(i => tracks[i].group === hd.dataset.g && tracks[i].ok);
+    const first = view.find(i => tracks[i].group === gOf(hd) && tracks[i].ok);
     if (first !== undefined) playFrom(libContext(), first, 'ライブラリ');
     return;
   }
@@ -799,7 +803,7 @@ list.addEventListener('click', e => {
 });
 list.addEventListener('contextmenu', e => {
   const hd = e.target.closest('.hd');
-  if (hd) { e.preventDefault(); openAlbumMenu(e, hd.dataset.g); return; }
+  if (hd) { e.preventDefault(); openAlbumMenu(e, gOf(hd)); return; }
   const row = e.target.closest('.tr');
   if (row) { e.preventDefault(); openTrackMenu(e, +row.dataset.i); }
 });
@@ -821,6 +825,15 @@ async function loadUser() {
     user.dailySince = typeof u.dailySince === 'string' ? u.dailySince : '';
     synced = JSON.parse(JSON.stringify(user));
     userLoaded = true;
+    // 旧版のバグで「アーティスト U+FFFD アルバム」のキーで保存された除外を、本来のキーへ移す
+    let fixed = false;
+    for (const k of Object.keys(user.hidden)) {
+      if (!k.includes('\uFFFD')) continue;
+      const good = k.replace('\uFFFD', '\u0000');
+      if (user.hidden[k]) user.hidden[good] = 1;
+      delete user.hidden[k]; fixed = true;
+    }
+    if (fixed) saveUser();
     if (!u.dailySeeded) seedDaily();
   } catch {
     // 読み込めなかったときは保存しない（空の状態でファイルを上書きしないように）
@@ -949,9 +962,8 @@ function updateNow() {
     nowEl.classList.remove('swap'); void nowEl.offsetWidth; nowEl.classList.add('swap');
   }
   const art = $('nowArt');
-  if (art.dataset.g !== t.group || (!art.querySelector('img') && coverUrl(t.group))) {
-    art.dataset.g = t.group;
-    art.outerHTML = artHtml(t.group, 'lg').replace('<span class="art lg">', `<span class="art lg" id="nowArt" data-g="${esc(t.group)}">`);
+  if (gOf(art) !== t.group || (!art.querySelector('img') && coverUrl(t.group))) {
+    art.outerHTML = artHtml(t.group, 'lg').replace('<span class="art lg">', `<span class="art lg" id="nowArt" data-g="${gAttr(t.group)}">`);
   }
   $('nowTitle').textContent = t.title;
   const fav = !!user.fav[t.path];
@@ -1763,7 +1775,7 @@ function renderSet() {
     if (open) for (const [al, c] of albumList) {
       if (q && !ar.toLowerCase().includes(q) && !al.toLowerCase().includes(q)) continue;
       const g = ar + '\u0000' + al, offB = offA || !!user.hidden[g];
-      h += `<div class="exa al${offB ? ' off' : ''}" data-g="${esc(g)}"><input type="checkbox" data-b="1" ${offB ? '' : 'checked'} ${offA ? 'disabled' : ''}><span class="nm">${esc(al || ROOT)}</span><span class="ct">${c}曲</span></div>`;
+      h += `<div class="exa al${offB ? ' off' : ''}" data-g="${gAttr(g)}"><input type="checkbox" data-b="1" ${offB ? '' : 'checked'} ${offA ? 'disabled' : ''}><span class="nm">${esc(al || ROOT)}</span><span class="ct">${c}曲</span></div>`;
     }
   }
   h += '</div></div>';
@@ -1779,7 +1791,7 @@ function renderSet() {
       const ar = row.dataset.ar; setOpen.has(ar) ? setOpen.delete(ar) : setOpen.add(ar); renderSet(); return;
     }
     if (e.target.dataset.a) { const ar = row.dataset.ar; if (e.target.checked) delete user.hidden[ar]; else user.hidden[ar] = 1; afterHiddenChange(); }
-    if (e.target.dataset.b) { const g = row.dataset.g; if (e.target.checked) delete user.hidden[g]; else user.hidden[g] = 1; afterHiddenChange(); }
+    if (e.target.dataset.b) { const g = gOf(row); if (e.target.checked) delete user.hidden[g]; else user.hidden[g] = 1; afterHiddenChange(); }
   };
 }
 function afterHiddenChange() {
